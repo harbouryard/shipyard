@@ -1,0 +1,44 @@
+{
+  "$defs": {
+    "JsonValue": {},
+    "RiskTier": {
+      "enum": [
+        "read",
+        "write",
+        "irreversible"
+      ],
+      "type": "string"
+    }
+  },
+  "additionalProperties": false,
+  "description": "A tool the agent may call, with its declared risk tier.",
+  "properties": {
+    "description": {
+      "title": "Description",
+      "type": "string"
+    },
+    "input_schema": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "title": "Input Schema",
+      "type": "object"
+    },
+    "name": {
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "title": "Name",
+      "type": "string"
+    },
+    "risk_tier": {
+      "$ref": "#/$defs/RiskTier"
+    }
+  },
+  "required": [
+    "name",
+    "description",
+    "risk_tier",
+    "input_schema"
+  ],
+  "title": "ToolSpec",
+  "type": "object"
+}

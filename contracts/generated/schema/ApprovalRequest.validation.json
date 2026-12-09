@@ -1,0 +1,63 @@
+{
+  "$defs": {
+    "JsonValue": {},
+    "RiskTier": {
+      "enum": [
+        "read",
+        "write",
+        "irreversible"
+      ],
+      "type": "string"
+    },
+    "ToolCall": {
+      "additionalProperties": false,
+      "description": "One call the agent asked to make.",
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Arguments",
+          "type": "object"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "tool_name": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Tool Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "tool_name",
+        "arguments"
+      ],
+      "title": "ToolCall",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "description": "The before_tool_call hook paused a call and asks a human to decide.",
+  "properties": {
+    "id": {
+      "title": "Id",
+      "type": "string"
+    },
+    "risk_tier": {
+      "$ref": "#/$defs/RiskTier"
+    },
+    "tool_call": {
+      "$ref": "#/$defs/ToolCall"
+    }
+  },
+  "required": [
+    "id",
+    "tool_call",
+    "risk_tier"
+  ],
+  "title": "ApprovalRequest",
+  "type": "object"
+}
