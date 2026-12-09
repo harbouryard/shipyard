@@ -1,0 +1,316 @@
+{
+  "$defs": {
+    "ApprovalDecided": {
+      "additionalProperties": false,
+      "properties": {
+        "decision": {
+          "$ref": "#/$defs/ApprovalDecision"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "type": {
+          "const": "approval_decided",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "type",
+        "decision"
+      ],
+      "title": "ApprovalDecided",
+      "type": "object"
+    },
+    "ApprovalDecision": {
+      "additionalProperties": false,
+      "description": "A human's answer to an ApprovalRequest.",
+      "properties": {
+        "approved": {
+          "title": "Approved",
+          "type": "boolean"
+        },
+        "request_id": {
+          "title": "Request Id",
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "approved"
+      ],
+      "title": "ApprovalDecision",
+      "type": "object"
+    },
+    "ApprovalRequest": {
+      "additionalProperties": false,
+      "description": "The before_tool_call hook paused a call and asks a human to decide.",
+      "properties": {
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "risk_tier": {
+          "$ref": "#/$defs/RiskTier"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/ToolCall"
+        }
+      },
+      "required": [
+        "id",
+        "tool_call",
+        "risk_tier"
+      ],
+      "title": "ApprovalRequest",
+      "type": "object"
+    },
+    "ApprovalRequested": {
+      "additionalProperties": false,
+      "properties": {
+        "request": {
+          "$ref": "#/$defs/ApprovalRequest"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "type": {
+          "const": "approval_requested",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "type",
+        "request"
+      ],
+      "title": "ApprovalRequested",
+      "type": "object"
+    },
+    "AssistantMessage": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "text": {
+          "title": "Text",
+          "type": "string"
+        },
+        "type": {
+          "const": "assistant_message",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "type",
+        "text"
+      ],
+      "title": "AssistantMessage",
+      "type": "object"
+    },
+    "JsonValue": {},
+    "RiskTier": {
+      "enum": [
+        "read",
+        "write",
+        "irreversible"
+      ],
+      "type": "string"
+    },
+    "RunFinished": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "status": {
+          "$ref": "#/$defs/RunStatus"
+        },
+        "type": {
+          "const": "run_finished",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "type",
+        "status"
+      ],
+      "title": "RunFinished",
+      "type": "object"
+    },
+    "RunStatus": {
+      "enum": [
+        "succeeded",
+        "failed"
+      ],
+      "type": "string"
+    },
+    "ToolCall": {
+      "additionalProperties": false,
+      "description": "One call the agent asked to make.",
+      "properties": {
+        "arguments": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "title": "Arguments",
+          "type": "object"
+        },
+        "id": {
+          "title": "Id",
+          "type": "string"
+        },
+        "tool_name": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Tool Name",
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "tool_name",
+        "arguments"
+      ],
+      "title": "ToolCall",
+      "type": "object"
+    },
+    "ToolCallStarted": {
+      "additionalProperties": false,
+      "properties": {
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "tool_call": {
+          "$ref": "#/$defs/ToolCall"
+        },
+        "type": {
+          "const": "tool_call_started",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "type",
+        "tool_call"
+      ],
+      "title": "ToolCallStarted",
+      "type": "object"
+    },
+    "ToolResult": {
+      "additionalProperties": false,
+      "properties": {
+        "is_error": {
+          "title": "Is Error",
+          "type": "boolean"
+        },
+        "output": {
+          "$ref": "#/$defs/JsonValue"
+        },
+        "run_id": {
+          "title": "Run Id",
+          "type": "string"
+        },
+        "seq": {
+          "minimum": 0,
+          "title": "Seq",
+          "type": "integer"
+        },
+        "tool_call_id": {
+          "title": "Tool Call Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "tool_result",
+          "title": "Type",
+          "type": "string"
+        }
+      },
+      "required": [
+        "run_id",
+        "seq",
+        "type",
+        "tool_call_id",
+        "output",
+        "is_error"
+      ],
+      "title": "ToolResult",
+      "type": "object"
+    }
+  },
+  "description": "Any event in a run's stream, discriminated on `type`.",
+  "discriminator": {
+    "mapping": {
+      "approval_decided": "#/$defs/ApprovalDecided",
+      "approval_requested": "#/$defs/ApprovalRequested",
+      "assistant_message": "#/$defs/AssistantMessage",
+      "run_finished": "#/$defs/RunFinished",
+      "tool_call_started": "#/$defs/ToolCallStarted",
+      "tool_result": "#/$defs/ToolResult"
+    },
+    "propertyName": "type"
+  },
+  "oneOf": [
+    {
+      "$ref": "#/$defs/AssistantMessage"
+    },
+    {
+      "$ref": "#/$defs/ToolCallStarted"
+    },
+    {
+      "$ref": "#/$defs/ToolResult"
+    },
+    {
+      "$ref": "#/$defs/ApprovalRequested"
+    },
+    {
+      "$ref": "#/$defs/ApprovalDecided"
+    },
+    {
+      "$ref": "#/$defs/RunFinished"
+    }
+  ],
+  "title": "AgentEvent"
+}

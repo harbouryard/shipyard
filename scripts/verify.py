@@ -33,7 +33,10 @@ class Package:
 PACKAGES = (
     Package("contracts/ts", "ts", "@shipyard/contracts", ("web",)),
     Package("web", "ts", "@shipyard/web"),
-    Package("contracts", "py", "shipyard-contracts", ("tools", "agent-api")),
+    # contracts/ts imports the TypeScript that the Python package generates.
+    Package(
+        "contracts", "py", "shipyard-contracts", ("contracts/ts", "tools", "agent-api")
+    ),
     Package("tools", "py", "shipyard-tools", ("agent-api",)),
     Package("agent-api", "py", "shipyard-agent-api"),
 )
@@ -116,7 +119,11 @@ def stages(pkgs: list[Package]) -> list[tuple[str, list[Command]]]:
     def when(cond: object, cmd: Command) -> list[Command]:
         return [cmd] if cond else []
 
-    contracts_selected = BY_PATH["contracts"] in pkgs
+    # The generator spans both packages: the models and exporter in contracts/,
+    # the json2ts script and its pinned dependency in contracts/ts/.
+    contracts_selected = any(
+        BY_PATH[path] in pkgs for path in ("contracts", "contracts/ts")
+    )
     return [
         (
             "preflight",

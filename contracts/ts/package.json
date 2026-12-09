@@ -2,10 +2,11 @@
   "name": "@shipyard/contracts",
   "version": "0.0.0",
   "private": true,
-  "description": "TypeScript generated from the Pydantic contracts (ADR 0004). Location provisional until the generator ADR.",
+  "description": "TypeScript generated from the Pydantic contracts (ADR 0004, ADR 0007).",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./input": "./src/input.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
@@ -13,6 +14,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "json-schema-to-typescript": "16.0.0",
     "typescript": "7.0.2"
   }
 }

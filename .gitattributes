@@ -1,0 +1,2 @@
+# Written only by `make contracts`; LF everywhere so Windows checkouts do not drift.
+contracts/generated/** text eol=lf linguist-generated=true

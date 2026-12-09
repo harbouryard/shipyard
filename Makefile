@@ -17,7 +17,8 @@ help:
 	@echo "make verify-fast  the same stages for packages changed since main"
 	@echo "                  (plus their dependents); set VERIFY_BASE to change the base"
 	@echo "make test         Python and TypeScript tests only"
-	@echo "make contracts    regenerate contracts/schema/ from the Pydantic models"
+	@echo "make contracts    regenerate contracts/generated/ (JSON Schema and TypeScript)"
+	@echo "                  from the Pydantic models; never edit generated/ by hand"
 
 setup:
 	uv sync --locked --all-packages
