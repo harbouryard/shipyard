@@ -1,0 +1,6 @@
+packages:
+  - web
+  - contracts/ts
+
+# Fail the install if a package's engines.node does not match the pinned runtime.
+engineStrict: true

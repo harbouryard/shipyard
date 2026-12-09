@@ -1,0 +1,21 @@
+{
+  "name": "@shipyard/web",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The agent UI: event stream and approvals.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@shipyard/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "typescript": "7.0.2"
+  }
+}
