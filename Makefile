@@ -1,5 +1,6 @@
 # One front door for both workspaces (ADR 0001). Recipes are plain commands so
-# they run the same under sh and cmd.exe.
+# they run the same under sh and cmd.exe. CI calls `make verify`, nothing else,
+# so a green local run means a green CI run.
 #
 # Prerequisites: make, uv >= 0.12, and pnpm >= 9.7 on any Node that can run it.
 # uv installs the Python in .python-version; pnpm switches itself to the
@@ -7,28 +8,30 @@
 # "devEngines.runtime".
 
 .DEFAULT_GOAL := help
-.PHONY: help setup verify verify-fast test
+.PHONY: help setup verify verify-fast test contracts
 
 help:
 	@echo "make setup        install locked Python and TypeScript dependencies"
-	@echo "make verify-fast  lockfile, version, lint, format and type checks"
-	@echo "make test         Python and TypeScript tests"
-	@echo "make verify       verify-fast + test"
+	@echo "make verify       preflight, format check, lint, type check, unit tests,"
+	@echo "                  contracts drift; stops at the first failing stage"
+	@echo "make verify-fast  the same stages for packages changed since main"
+	@echo "                  (plus their dependents); set VERIFY_BASE to change the base"
+	@echo "make test         Python and TypeScript tests only"
+	@echo "make contracts    regenerate contracts/schema/ from the Pydantic models"
 
 setup:
 	uv sync --locked --all-packages
 	pnpm install --frozen-lockfile
 
+verify:
+	uv run --locked python scripts/verify.py
+
 verify-fast:
-	uv lock --check
-	uv run --locked ruff check
-	uv run --locked ruff format --check
-	uv run --locked mypy
-	pnpm run check:pnpm
-	pnpm -r typecheck
+	uv run --locked python scripts/verify.py --changed
 
 test:
 	uv run --locked pytest
 	pnpm -r test
 
-verify: verify-fast test
+contracts:
+	uv run --locked python -m shipyard_contracts.export --write

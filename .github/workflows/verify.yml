@@ -1,0 +1,32 @@
+# CI runs exactly what a contributor runs: `make verify`. This file only
+# provisions the tools; every check lives in the Makefile and scripts/verify.py.
+name: verify
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: verify-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # verify-fast needs the merge-base with main
+
+      # Version comes from [tool.uv] required-version; Python from .python-version.
+      - uses: astral-sh/setup-uv@v7
+
+      # Installs the exact pnpm in package.json "packageManager" (ADR 0003).
+      - uses: pnpm/action-setup@v4
+
+      - run: make setup
+      - run: make verify
