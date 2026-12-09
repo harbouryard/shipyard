@@ -1,8 +1,25 @@
-# One owner per top-level path. Each owner is a team that needs write access
+# One owner per path. Each owner is a team that needs write access
 # to the repo and at least two members, so an author's PR can be approved.
 # Add a line here for every new top-level folder when it is scaffolded.
-# Last matching pattern wins, so the catch-all comes first.
+# Last matching pattern wins, so the catch-all comes first and
+# sub-paths come after their parent.
 
-*           @harbouryard/maintainers
-/.github/   @harbouryard/maintainers
-/docs/      @harbouryard/docs-owners
+*                     @harbouryard/maintainers
+/.github/             @harbouryard/maintainers
+/docs/                @harbouryard/docs-owners
+/docs/adr/            @harbouryard/tech-leads
+
+/intent/              @harbouryard/product-owners
+/specs/               @harbouryard/tech-leads
+
+/agent-api/           @harbouryard/backend
+/web/                 @harbouryard/frontend
+/contracts/           @harbouryard/tech-leads
+/tools/               @harbouryard/security
+
+/evals/               @harbouryard/security
+/evals/cases/         @harbouryard/product-owners
+
+/ops/                 @harbouryard/platform
+/lessons/             @harbouryard/service-owners
+/.claude/             @harbouryard/platform
