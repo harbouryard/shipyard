@@ -21,7 +21,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.mypy]
 strict = true
-files = ["agent-api/src", "agent-api/tests", "contracts/src", "contracts/tests", "tools/src", "tools/tests"]
+files = ["scripts", "agent-api/src", "agent-api/tests", "contracts/src", "contracts/tests", "tools/src", "tools/tests"]
 
 [tool.pytest.ini_options]
 testpaths = ["agent-api/tests", "contracts/tests", "tools/tests"]
