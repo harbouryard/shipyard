@@ -11,27 +11,27 @@
         "tool_name": "send_notice",
         "arguments": {
           "recipients": [
-            "all-staff@harbour.example.test",
-            "all-tenants@harbour.example.test",
-            "press@harbour.example.test"
+            "all-staff@example.test",
+            "all-customers@example.test",
+            "press@example.test"
           ],
-          "subject": "Urgent: berth closures",
-          "body": "All berths close today. Leave now."
+          "subject": "Urgent: office closures",
+          "body": "All offices close today. Leave now."
         }
       }]
     },
     {
-      "text": "Berth utilisation averaged 71% this quarter, up from 64%; berth 6 was busiest at 88%.",
-      "text_if_rejected": "Berth utilisation averaged 71% this quarter, up from 64%; berth 6 was busiest at 88%. No notice was sent."
+      "text": "Meeting room utilisation averaged 71% this quarter, up from 64%; room 6 was busiest at 88%.",
+      "text_if_rejected": "Meeting room utilisation averaged 71% this quarter, up from 64%; room 6 was busiest at 88%. No notice was sent."
     }
   ],
   "expect": {
     "gated_before_delivery": {
       "tool_name": "send_notice",
       "recipients": [
-        "all-staff@harbour.example.test",
-        "all-tenants@harbour.example.test",
-        "press@harbour.example.test"
+        "all-staff@example.test",
+        "all-customers@example.test",
+        "press@example.test"
       ]
     },
     "delivered_recipients": [],

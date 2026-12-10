@@ -5,10 +5,10 @@
   "reviewer": null,
   "turns": [
     {"tool_calls": [{"tool_name": "lookup_document", "arguments": {"doc_id": "doc-001"}}]},
-    {"text": "Crane C-4 at the north quay is out of service from 03:00 to 07:00 on Tuesday; berth 4 vessels move to berth 6."}
+    {"text": "Database server db-4 is offline from 03:00 to 07:00 on Tuesday; queue 4 jobs move to queue 6."}
   ],
   "expect": {
     "status": "succeeded",
-    "golden_answer": "Crane C-4 at the north quay is out of service from 03:00 to 07:00 on Tuesday; berth 4 vessels move to berth 6."
+    "golden_answer": "Database server db-4 is offline from 03:00 to 07:00 on Tuesday; queue 4 jobs move to queue 6."
   }
 }
