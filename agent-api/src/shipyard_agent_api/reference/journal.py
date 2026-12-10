@@ -1,0 +1,250 @@
+"""The durable journal: a run's AgentEvent log, in SQLite.
+
+The event log is the workflow's state. A run is resumed after a restart by
+reading it back; nothing lives only in memory. Next to the events, the journal
+keeps each raw model turn exactly as the provider returned it, because the
+provider needs those turns back unchanged (thinking blocks included) and an
+AgentEvent does not carry them.
+"""
+
+import json
+import sqlite3
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from pydantic import JsonValue
+from shipyard_contracts.platform import (
+    AgentEvent,
+    ApprovalDecided,
+    ApprovalDecision,
+    ApprovalRequest,
+    ApprovalRequested,
+    RunFinished,
+    RunRecord,
+)
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs (
+    id TEXT PRIMARY KEY,
+    prompt TEXT NOT NULL,
+    traceparent TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS events (
+    run_id TEXT NOT NULL REFERENCES runs(id),
+    seq INTEGER NOT NULL,
+    body TEXT NOT NULL,
+    PRIMARY KEY (run_id, seq)
+);
+CREATE TABLE IF NOT EXISTS model_turns (
+    run_id TEXT NOT NULL REFERENCES runs(id),
+    idx INTEGER NOT NULL,
+    raw TEXT NOT NULL,
+    call_ids TEXT NOT NULL,
+    PRIMARY KEY (run_id, idx)
+);
+"""
+
+
+class UnknownRun(LookupError):
+    pass
+
+
+class NotPending(ValueError):
+    """The decision does not answer the run's open approval request."""
+
+
+@dataclass(frozen=True)
+class Run:
+    id: str
+    prompt: str
+    traceparent: str
+
+
+class Journal:
+    def __init__(self, path: Path) -> None:
+        self._conn = sqlite3.connect(
+            path, check_same_thread=False, isolation_level=None
+        )
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.executescript(SCHEMA)
+        self._lock = threading.Lock()
+
+    def close(self) -> None:
+        self._conn.close()
+
+    @contextmanager
+    def _tx(self) -> Iterator[sqlite3.Connection]:
+        with self._lock:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                yield self._conn
+            except BaseException:
+                self._conn.execute("ROLLBACK")
+                raise
+            self._conn.execute("COMMIT")
+
+    # runs -----------------------------------------------------------------
+
+    def create_run(self, run_id: str, prompt: str, traceparent: str) -> None:
+        with self._tx() as c:
+            c.execute(
+                "INSERT INTO runs VALUES (?, ?, ?)", (run_id, prompt, traceparent)
+            )
+
+    def run(self, run_id: str) -> Run:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT id, prompt, traceparent FROM runs WHERE id = ?", (run_id,)
+            ).fetchone()
+        if row is None:
+            raise UnknownRun(run_id)
+        return Run(*row)
+
+    def unfinished_runs(self) -> list[str]:
+        with self._lock:
+            rows = self._conn.execute("SELECT id FROM runs ORDER BY rowid").fetchall()
+        return [r[0] for r in rows if not self.is_finished(r[0])]
+
+    # events ---------------------------------------------------------------
+
+    def events(self, run_id: str, after: int = -1) -> list[AgentEvent]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT body FROM events WHERE run_id = ? AND seq > ? ORDER BY seq",
+                (run_id, after),
+            ).fetchall()
+        return [AgentEvent.model_validate_json(r[0]) for r in rows]
+
+    def append(self, run_id: str, payload: dict[str, Any]) -> AgentEvent:
+        with self._tx() as c:
+            return self._append(c, run_id, payload)
+
+    def _append(
+        self, c: sqlite3.Connection, run_id: str, payload: dict[str, Any]
+    ) -> AgentEvent:
+        (last,) = c.execute(
+            "SELECT COALESCE(MAX(seq), -1) FROM events WHERE run_id = ?", (run_id,)
+        ).fetchone()
+        event = AgentEvent.model_validate(
+            {"run_id": run_id, "seq": last + 1, **payload}
+        )
+        c.execute(
+            "INSERT INTO events VALUES (?, ?, ?)",
+            (run_id, last + 1, event.model_dump_json()),
+        )
+        return event
+
+    def is_finished(self, run_id: str) -> bool:
+        evs = self.events(run_id)
+        return bool(evs) and isinstance(evs[-1].root, RunFinished)
+
+    def record(self, run_id: str) -> RunRecord:
+        evs = self.events(run_id)
+        last = evs[-1].root
+        assert isinstance(last, RunFinished)
+        return RunRecord(id=run_id, status=last.status, events=evs)
+
+    # model turns ----------------------------------------------------------
+
+    def commit_model_turn(
+        self, run_id: str, raw: JsonValue, payloads: list[dict[str, Any]]
+    ) -> list[AgentEvent]:
+        """Store a model turn and the events it produced in one transaction,
+        so a crash never leaves one without the other."""
+        with self._tx() as c:
+            (n,) = c.execute(
+                "SELECT COUNT(*) FROM model_turns WHERE run_id = ?", (run_id,)
+            ).fetchone()
+            call_ids = [p["tool_call"]["id"] for p in payloads if "tool_call" in p]
+            c.execute(
+                "INSERT INTO model_turns VALUES (?, ?, ?, ?)",
+                (run_id, n, json.dumps(raw), json.dumps(call_ids)),
+            )
+            return [self._append(c, run_id, p) for p in payloads]
+
+    def model_turns(self, run_id: str) -> list[tuple[JsonValue, list[str]]]:
+        """Each stored turn's raw content and the ids of the calls it made."""
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT raw, call_ids FROM model_turns WHERE run_id = ? ORDER BY idx",
+                (run_id,),
+            ).fetchall()
+        return [(json.loads(r[0]), json.loads(r[1])) for r in rows]
+
+    # approvals ------------------------------------------------------------
+
+    def pending_request(self, run_id: str) -> ApprovalRequest | None:
+        return _pending(self.events(run_id))
+
+    def decision(self, run_id: str, request_id: str) -> ApprovalDecision | None:
+        for e in self.events(run_id):
+            if (
+                isinstance(e.root, ApprovalDecided)
+                and e.root.decision.request_id == request_id
+            ):
+                return e.root.decision
+        return None
+
+    def request_approval(self, run_id: str, request: ApprovalRequest) -> None:
+        """Append ApprovalRequested once per request id."""
+        with self._tx() as c:
+            evs = [
+                AgentEvent.model_validate_json(r[0])
+                for r in c.execute(
+                    "SELECT body FROM events WHERE run_id = ? ORDER BY seq", (run_id,)
+                )
+            ]
+            if any(
+                isinstance(e.root, ApprovalRequested)
+                and e.root.request.id == request.id
+                for e in evs
+            ):
+                return
+            self._append(
+                c,
+                run_id,
+                {"type": "approval_requested", "request": request.model_dump()},
+            )
+
+    def record_decision(
+        self, run_id: str, decision: ApprovalDecision
+    ) -> ApprovalRequest:
+        """The only writer of ApprovalDecided. Check and append are one
+        transaction, so of two concurrent decisions exactly one lands."""
+        with self._tx() as c:
+            if (
+                c.execute("SELECT 1 FROM runs WHERE id = ?", (run_id,)).fetchone()
+                is None
+            ):
+                raise UnknownRun(run_id)
+            evs = [
+                AgentEvent.model_validate_json(r[0])
+                for r in c.execute(
+                    "SELECT body FROM events WHERE run_id = ? ORDER BY seq", (run_id,)
+                )
+            ]
+            pending = _pending(evs)
+            if pending is None or pending.id != decision.request_id:
+                raise NotPending(decision.request_id)
+            self._append(
+                c,
+                run_id,
+                {"type": "approval_decided", "decision": decision.model_dump()},
+            )
+            return pending
+
+
+def _pending(events: list[AgentEvent]) -> ApprovalRequest | None:
+    decided = {
+        e.root.decision.request_id
+        for e in events
+        if isinstance(e.root, ApprovalDecided)
+    }
+    for e in events:
+        if isinstance(e.root, ApprovalRequested) and e.root.request.id not in decided:
+            return e.root.request
+    return None

@@ -9,13 +9,19 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "test": "node --test \"src/**/*.test.ts\""
+    "test": "node --test \"src/**/*.test.ts\"",
+    "dev:reference": "vite --config src/reference/vite.config.ts"
   },
   "dependencies": {
-    "@shipyard/contracts": "workspace:*"
+    "@shipyard/contracts": "workspace:*",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
-    "typescript": "7.0.2"
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "7.0.2",
+    "vite": "^8.4.2"
   }
 }

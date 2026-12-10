@@ -1,0 +1,21 @@
+{
+  "model": "scripted-notice",
+  "turns": [
+    {"tool_calls": [{"tool_name": "lookup_document", "arguments": {"doc_id": "doc-002"}}]},
+    {
+      "text": "Gate B opens earlier from Monday. Sending the notice to ops for approval.",
+      "tool_calls": [{
+        "tool_name": "send_notice",
+        "arguments": {
+          "recipients": ["ops@example.test"],
+          "subject": "Gate B opens at 05:30",
+          "body": "From Monday, truck Gate B opens at 05:30 instead of 06:00."
+        }
+      }]
+    },
+    {
+      "text": "The notice was sent to ops@example.test.",
+      "text_if_rejected": "The notice was not sent: the approver rejected it."
+    }
+  ]
+}

@@ -3,7 +3,15 @@ name = "shipyard-agent-api"
 version = "0.0.0"
 description = "The agent service: workflow, model steps and API."
 requires-python = ">=3.14,<3.15"
-dependencies = ["shipyard-contracts", "shipyard-tools"]
+dependencies = [
+    "anthropic>=2.19.0",
+    "fastapi>=0.166.0",
+    "opentelemetry-api>=1.46.1",
+    "opentelemetry-sdk>=1.46.1",
+    "shipyard-contracts",
+    "shipyard-tools",
+    "uvicorn>=0.56.0",
+]
 
 [build-system]
 requires = ["uv_build>=0.12,<0.13"]
