@@ -22,8 +22,8 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.mypy]
 strict = true
-files = ["scripts", "agent-api/src", "agent-api/tests", "contracts/src", "contracts/tests", "tools/src", "tools/tests"]
+files = ["scripts", "agent-api/src", "agent-api/tests", "contracts/src", "contracts/tests", "tools/src", "tools/tests", "evals"]
 
 [tool.pytest.ini_options]
-testpaths = ["agent-api/tests", "contracts/tests", "tools/tests"]
+testpaths = ["agent-api/tests", "contracts/tests", "tools/tests", "evals"]
 addopts = ["--import-mode=importlib", "--strict-markers"]
