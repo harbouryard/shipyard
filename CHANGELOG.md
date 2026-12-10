@@ -48,6 +48,19 @@ routine steps for any release that touches a manifest are:
 
 ## Unreleased
 
+### Changed
+
+- The `tool-risk-tier` hook also covers shell commands. It blocks a Bash or
+  PowerShell command that writes a `.py` file under `tools/src/` (redirect,
+  `tee`, `cp`, `mv`, `sed -i`, `Set-Content` and the like), so tool files go
+  through Edit or Write where their tier is checked first. After every shell
+  command it re-checks changed tool files and reports any without a valid tier.
+
+### Migration notes
+
+None beyond `copier update`. Agents that wrote tool modules through the shell
+now get a hook message telling them to use Edit or Write instead.
+
 ## 0.1.0 - 2026-12-10
 
 ### Added
