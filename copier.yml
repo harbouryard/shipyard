@@ -89,8 +89,9 @@ project_name:
 
 github_org:
   type: str
+  # No default: a project must name its own organisation, so no render ever
+  # points CODEOWNERS at someone else's teams.
   help: GitHub organisation that owns the repo; its teams own paths in CODEOWNERS
-  default: harbouryard
   validator: >-
     {% if not (github_org | regex_search('^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$')) %}
     Use a GitHub organisation name: letters, digits and inner hyphens.

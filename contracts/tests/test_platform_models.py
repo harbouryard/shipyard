@@ -16,7 +16,7 @@ from shipyard_contracts.platform import (
 )
 from shipyard_contracts.registry import MODELS
 
-CALL = ToolCall(id="call_1", tool_name="refund_order", arguments={"order_id": "O-1"})
+CALL = ToolCall(id="call_1", tool_name="update_record", arguments={"record_id": "R-1"})
 
 
 def event(seq: int, payload: dict[str, object]) -> AgentEvent:
@@ -50,11 +50,11 @@ def finished_run() -> RunRecord:
                 {
                     "type": "tool_result",
                     "tool_call_id": "call_1",
-                    "output": {"refunded": True},
+                    "output": {"updated": True},
                     "is_error": False,
                 },
             ),
-            event(4, {"type": "assistant_message", "text": "Refunded."}),
+            event(4, {"type": "assistant_message", "text": "Updated."}),
             event(5, {"type": "run_finished", "status": "succeeded"}),
         ],
     )
@@ -104,5 +104,5 @@ def test_unknown_fields_are_rejected() -> None:
 def test_tool_names_are_snake_case() -> None:
     with pytest.raises(ValidationError):
         ToolSpec(
-            name="Refund Order", description="", risk_tier="write", input_schema={}
+            name="Update Record", description="", risk_tier="write", input_schema={}
         )
