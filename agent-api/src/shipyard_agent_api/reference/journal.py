@@ -72,9 +72,6 @@ CREATE TABLE IF NOT EXISTS confirmations (
 
 APPROVAL_EVENTS = frozenset({"approval_requested", "approval_decided"})
 CONFIRM_TTL = timedelta(minutes=5)
-LEGACY_APPROVER = "legacy:unauthenticated"
-"""decided_by for record_decision called without an approver. Kept only until
-the eval harness passes one; before_tool_call will refuse it."""
 
 
 class UnknownRun(LookupError):
@@ -242,13 +239,14 @@ class Journal:
     def pending_request(self, run_id: str) -> ApprovalRequest | None:
         return _pending(self.events(run_id))
 
-    def decision(self, run_id: str, request_id: str) -> ApprovalDecision | None:
+    def decision(self, run_id: str, request_id: str) -> ApprovalDecided | None:
+        """The journaled decision on a request, with who made it and when."""
         for e in self.events(run_id):
             if (
                 isinstance(e.root, ApprovalDecided)
                 and e.root.decision.request_id == request_id
             ):
-                return e.root.decision
+                return e.root
         return None
 
     def request_approval(self, run_id: str, request: ApprovalRequest) -> None:
@@ -276,7 +274,7 @@ class Journal:
         self,
         run_id: str,
         decision: ApprovalDecision,
-        approver: Principal | None = None,
+        approver: Principal,
     ) -> Decided | ConfirmationIssued:
         """The only writer of ApprovalDecided. Check and append are one
         transaction, so of two concurrent decisions exactly one lands.
@@ -303,12 +301,6 @@ class Journal:
                 raise NotPending(decision.request_id)
             token = decision.confirmation_token
             stored = decision.model_copy(update={"confirmation_token": None})
-
-            if approver is None:  # legacy caller, removed once evals pass one
-                if token is not None:
-                    raise ConfirmationRefused("no confirmation for this decision")
-                event = self._decided(c, run_id, stored, LEGACY_APPROVER, now)
-                return Decided(pending, event)
 
             irreversible = pending.risk_tier == "irreversible"
             if not (decision.approved and irreversible):
