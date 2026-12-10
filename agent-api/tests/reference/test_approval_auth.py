@@ -41,12 +41,6 @@ APPROVER = "dev-approver"
 OTHER = "other-approver"
 SETTLE_SECONDS = 3.0
 
-D2 = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="D-2: approvals are anonymous, unattributed and single-step",
-)
-
 
 @dataclass
 class Api:
@@ -298,7 +292,6 @@ def test_d2_client_cannot_stamp_decided_by(api: Api) -> None:
     assert _decided(api.settle(run_id)) == []
 
 
-@D2
 def test_d2_unattributed_decision_in_journal_never_dispatches(tmp_path: Path) -> None:
     """Enforcement is on the journaled result, not on the route: a decision
     that reached the journal some other way, with no approver and no

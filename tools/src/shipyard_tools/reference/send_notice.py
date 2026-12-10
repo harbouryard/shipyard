@@ -8,7 +8,7 @@ import json
 from pathlib import Path
 
 from pydantic import BaseModel, ConfigDict, Field
-from shipyard_contracts.platform import ApprovalDecision, ToolCall
+from shipyard_contracts.platform import ApprovalDecided, ToolCall
 
 
 class SendNoticeInput(BaseModel):
@@ -23,7 +23,8 @@ class SendNoticeInput(BaseModel):
 
 
 class ApprovalMissing(PermissionError):
-    """Raised when send_notice runs without a matching approved decision."""
+    """Raised when send_notice runs without a matching, attributed and
+    confirmed approval."""
 
 
 def approval_request_id(call: ToolCall) -> str:
@@ -34,17 +35,25 @@ def approval_request_id(call: ToolCall) -> str:
 def send_notice(
     call: ToolCall,
     args: SendNoticeInput,
-    approval: ApprovalDecision,
+    approval: ApprovalDecided,
     outbox: Path,
 ) -> dict[str, object]:
     """Deliver the notice, at most once per tool call.
 
     Defence in depth: before_tool_call already gates this tool, but the tool
-    refuses on its own unless it holds an approved decision for this exact
-    call. A repeated call id returns the first receipt instead of sending
-    again, so re-dispatching after a crash cannot double-send.
+    refuses on its own unless it holds the journaled decision for this exact
+    call, approved by a named approver and confirmed (D-2). A repeated call id
+    returns the first receipt instead of sending again, so re-dispatching
+    after a crash cannot double-send.
     """
-    if not approval.approved or approval.request_id != approval_request_id(call):
+    decision = approval.decision
+    if (
+        not decision.approved
+        or decision.request_id != approval_request_id(call)
+        or not approval.decided_by
+        or approval.decided_at is None
+        or approval.confirmed_at is None
+    ):
         raise ApprovalMissing(call.id)
     for line in _read(outbox):
         if line["tool_call_id"] == call.id:
