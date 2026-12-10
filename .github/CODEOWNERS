@@ -7,6 +7,7 @@
 *                     @harbouryard/maintainers
 /.github/             @harbouryard/maintainers
 /scripts/             @harbouryard/maintainers
+/copier.yml           @harbouryard/maintainers
 /docs/                @harbouryard/docs-owners
 /docs/adr/            @harbouryard/tech-leads
 

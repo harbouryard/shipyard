@@ -1,0 +1,32 @@
+# Copier template definition (ADR 0006). Create a project with
+#
+#     uvx copier copy gh:harbouryard/shipyard my-project
+#
+# and later pull template changes into it with `uvx copier update`.
+#
+# Deliberately minimal: one question, and no source file is templated yet, so
+# the rendered project is this repository's tracked files plus its answers
+# file, and the lockfiles stay valid. Only files ending in .jinja are rendered;
+# everything else is copied byte for byte. CI renders a project with the
+# default answers and runs its `make verify` (.github/workflows/template.yml).
+
+_min_copier_version: "9.19"
+_templates_suffix: .jinja
+_answers_file: .copier-answers.yml
+
+# Copier's default excludes, plus files that only make sense in the template.
+_exclude:
+  - copier.yaml
+  - copier.yml
+  - "~*"
+  - "*.py[co]"
+  - __pycache__
+  - .git
+  - .DS_Store
+  - .svn
+  - .github/workflows/template.yml
+
+project_name:
+  type: str
+  help: Project name, as people write it
+  default: shipyard

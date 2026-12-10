@@ -61,7 +61,9 @@ Negative:
 
 Follow-ups:
 
-- Scaffold `copier.yml` and the rendered-project CI job.
+- Scaffold `copier.yml` and the rendered-project CI job. Done: a minimal
+  `copier.yml` (one question, nothing templated yet) and the `template
+  self-test` job in `.github/workflows/template.yml`.
 
 ## Applicability
 
