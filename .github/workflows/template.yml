@@ -1,0 +1,69 @@
+# Template self-test (ADR 0006): render a fresh project from this commit with
+# the default answers, then run the project's own `make verify` inside it. It
+# catches what verify in this repo cannot see: a file the render drops,
+# breaks or fails to template.
+#
+# Template-only: copier.yml excludes this file, so generated projects do not
+# inherit a test of a template they no longer are. Runs on every PR, because
+# any file can break the render; branch protection requires `template
+# self-test`.
+name: template
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: template-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  COPIER_VERSION: "9.19.1"
+
+jobs:
+  self-test:
+    name: template self-test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+        with:
+          enable-cache: true
+
+      # --vcs-ref HEAD renders the checked-out commit (the PR merge commit),
+      # from tracked files only, instead of the latest release tag.
+      - name: Render a project with default answers
+        run: |
+          uvx "copier@${COPIER_VERSION}" copy --defaults --vcs-ref HEAD . "$RUNNER_TEMP/selftest"
+          git -C "$RUNNER_TEMP/selftest" init -q
+          echo "rendered files: $(git -C "$RUNNER_TEMP/selftest" ls-files --others | wc -l)"
+          cat "$RUNNER_TEMP/selftest/.copier-answers.yml"
+
+      # Reads "packageManager" from the checkout's package.json. The render
+      # copies that file unchanged, and the rendered project's preflight
+      # (check:pnpm) fails if the two ever differ.
+      - uses: pnpm/action-setup@v4
+
+      - name: make setup (rendered project)
+        working-directory: ${{ runner.temp }}/selftest
+        run: make setup
+
+      - name: make verify (rendered project)
+        working-directory: ${{ runner.temp }}/selftest
+        run: |
+          set -o pipefail
+          make verify 2>&1 | tee "$RUNNER_TEMP/verify.log"
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### make verify in a freshly rendered project"
+            echo '```'
+            cat "$RUNNER_TEMP/verify.log" 2>/dev/null || echo "(verify did not run)"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
