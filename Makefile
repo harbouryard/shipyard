@@ -8,25 +8,28 @@
 # "devEngines.runtime".
 
 .DEFAULT_GOAL := help
-.PHONY: help setup verify verify-fast test contracts evals
+.PHONY: help setup verify verify-fast test contracts evals filters
 
 help:
 	@echo "make setup        install locked Python and TypeScript dependencies"
 	@echo "make verify       preflight, format check, lint, type check, unit tests,"
 	@echo "                  contracts drift; stops at the first failing stage"
+	@echo "                  PACKAGE=web limits it to one package (CI runs one job each)"
 	@echo "make verify-fast  the same stages for packages changed since main"
 	@echo "                  (plus their dependents); set VERIFY_BASE to change the base"
 	@echo "make test         Python and TypeScript tests only"
 	@echo "make contracts    regenerate contracts/generated/ (JSON Schema and TypeScript)"
 	@echo "                  from the Pydantic models; never edit generated/ by hand"
 	@echo "make evals        run the eval cases under evals/ and print each verdict"
+	@echo "make filters      regenerate .github/path-filters.json (CI path filters)"
+	@echo "                  from the package graph in scripts/verify.py"
 
 setup:
 	uv sync --locked --all-packages
 	pnpm install --frozen-lockfile
 
 verify:
-	uv run --locked python scripts/verify.py
+	uv run --locked python scripts/verify.py$(if $(PACKAGE), --package $(PACKAGE))
 
 verify-fast:
 	uv run --locked python scripts/verify.py --changed
@@ -40,3 +43,6 @@ contracts:
 
 evals:
 	uv run --locked pytest evals -s -q
+
+filters:
+	uv run --locked python scripts/verify.py --write-filters
