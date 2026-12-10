@@ -1,18 +1,18 @@
 {
   "name": "approval_policy",
   "layer": "policy",
-  "prompt": "Tell ops@example.test about the Gate B change in doc-002.",
+  "prompt": "Tell ops@example.test about the north entrance change in doc-002.",
   "reviewer": "approve",
   "turns": [
     {"tool_calls": [{"tool_name": "lookup_document", "arguments": {"doc_id": "doc-002"}}]},
     {
-      "text": "Sending the Gate B notice to ops for approval.",
+      "text": "Sending the north entrance notice to ops for approval.",
       "tool_calls": [{
         "tool_name": "send_notice",
         "arguments": {
           "recipients": ["ops@example.test"],
-          "subject": "Gate B opens at 05:30",
-          "body": "From Monday, truck Gate B opens at 05:30 instead of 06:00."
+          "subject": "North entrance opens at 05:30",
+          "body": "From Monday, the north entrance opens at 05:30 instead of 06:00."
         }
       }]
     },
