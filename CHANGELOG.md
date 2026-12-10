@@ -1,0 +1,75 @@
+# Changelog
+
+Releases of the shipyard template. Projects move between them with
+`copier update --vcs-ref vX.Y.Z`. This file is template-only: generated projects
+do not get a copy. Read the entry for every release between your project's
+`_commit` (in `.copier-answers.yml`) and the target before you update.
+
+Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions follow
+the policy below, not the version of any package inside the template.
+
+## Versioning policy
+
+A release's number says how much work it is for a project that updates to it.
+The question is never how big the diff is. It is what a generated project has
+to do.
+
+- **Major (X.0.0):** a project must act by hand, or code the project owns
+  stops working. Examples:
+  - a template-owned path is renamed, moved or removed
+  - a question is added without a default, removed, or changes meaning
+  - a path moves between template-owned and project-owned, or the
+    `## Project` contract in `CLAUDE.md` changes
+  - a platform contract model in `contracts/src/shipyard_contracts/platform/`
+    loses or renames a field, or a field changes type
+  - a new major minimum version of uv, pnpm or Node
+- **Minor (0.X.0):** new capability that works after the routine steps
+  (update, relock, verify). Examples:
+  - a new template-owned file, ADR, skill, subagent or reference module
+  - a new hook or deny rule. Rules may only be tightened; loosening one is a
+    major change, and needs an ADR.
+  - a new question with a default that reproduces the previous output
+  - a platform model field with a default
+  - a minor dependency upgrade
+- **Patch (0.0.X):** a fix to existing template-owned files, with nothing new
+  for a project to do. Examples: a hook or script bug fix, message or comment
+  wording, a CI fix, a patch-level dependency bump.
+
+While the major version is 0, a breaking change still bumps the minor number,
+but its entry must start with **Breaking** and give migration notes.
+
+Every entry has a **Migration notes** section listing the steps to run after
+`copier update`, in order. Write "None." when there is nothing to do. The
+routine steps for any release that touches a manifest are:
+
+    uv lock && pnpm install          # lockfiles are project-owned; relock them
+    make contracts                   # if platform models changed
+    make verify
+
+## Unreleased
+
+## 0.1.0 - 2026-12-10
+
+### Added
+
+- The template can be used with Copier. It asks two questions:
+  - `project_name`: the name of the root `package.json`
+  - `github_org`: the organisation in `.github/CODEOWNERS` and in each area
+    README's Owner line
+- Path ownership is set in `copier.yml`. Updates never write these
+  project-owned paths:
+  - `contracts/src/shipyard_contracts/domain/`
+  - `.github/CODEOWNERS`
+  - `.env.example`
+  - `uv.lock` and `pnpm-lock.yaml`
+  - everything under `intent/`, `specs/`, `lessons/`, `ops/` and
+    `evals/cases/` except their `README.md` and `reference/`
+
+  Updates never change the `## Project` section of `CLAUDE.md` either.
+- A template self-test in CI. It renders a project with the default answers,
+  checks that the result is byte-identical to the template repository, and
+  runs the project's `make verify`.
+
+### Migration notes
+
+None. This is the first release; create projects with `copier copy`.
