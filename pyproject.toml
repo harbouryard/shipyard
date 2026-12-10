@@ -11,7 +11,9 @@ dev = [
     "httpx>=0.29.0",
     "mypy>=2.4.1",
     "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
     "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261206",
 ]
 
 [tool.ruff]
@@ -25,5 +27,5 @@ strict = true
 files = ["scripts", "agent-api/src", "agent-api/tests", "contracts/src", "contracts/tests", "tools/src", "tools/tests", "evals"]
 
 [tool.pytest.ini_options]
-testpaths = ["agent-api/tests", "contracts/tests", "tools/tests", "evals"]
+testpaths = ["agent-api/tests", "contracts/tests", "tools/tests", "scripts/tests", "evals"]
 addopts = ["--import-mode=importlib", "--strict-markers"]
