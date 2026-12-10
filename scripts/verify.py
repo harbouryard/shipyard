@@ -52,6 +52,7 @@ BY_PATH = {p.path: p for p in PACKAGES}
 
 # A change to any of these can affect every package.
 GLOBAL_FILES = {
+    ".github/dependabot.yml",
     ".github/path-filters.json",
     ".python-version",
     "Makefile",
@@ -183,7 +184,10 @@ def stages(pkgs: list[Package]) -> list[tuple[str, list[Command]]]:
             when(pkgs, ["uv", "lock", "--check"])
             + when(pkgs, ["pnpm", "install", "--frozen-lockfile", "--lockfile-only"])
             + when(pkgs, [*PNPM, "run", "--silent", "check:pnpm"])
-            + when(pkgs, [sys.executable, "scripts/verify.py", "--check-filters"]),
+            + when(pkgs, [sys.executable, "scripts/verify.py", "--check-filters"])
+            # CI supply-chain settings (pinned actions, credentials, timeouts,
+            # uv version, Dependabot) are repo-wide, so every package checks them.
+            + when(pkgs, ["pytest", "-q", "scripts/tests"]),
         ),
         (
             "format check",
