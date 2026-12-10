@@ -1,0 +1,5 @@
+#!/bin/sh
+# Installed by `make setup` (core.hooksPath=.githooks). Scans the staged
+# change with the same pinned gitleaks and config as CI (ADR 0008).
+# Skipping it with --no-verify does not skip CI, which scans every pushed commit.
+exec uv run --locked python scripts/secrets.py --staged

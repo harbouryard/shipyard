@@ -26,6 +26,13 @@ When it fails, it stops at the first failing stage and prints `verify FAILED at 
     verify-fast: changes since 5da2948992eb
     packages: none
 
+`make secrets`: scan commits since `main` and the staged change for secrets with the pinned gitleaks and `.gitleaks.toml` (ADR 0008). `make setup` also installs the same scan as a pre-commit hook (`core.hooksPath=.githooks`), and CI runs it on every push and PR as the `secret scan` job. A finding prints `secret scan FAILED`. Never commit with `--no-verify` to get past it. Healthy:
+
+    secret scan: commits since main
+    ... no leaks found
+    secret scan: staged changes
+    ... no leaks found
+
 `make contracts`: regenerate `contracts/generated/` after you edit a Pydantic model. Healthy:
 
     wrote 14 file(s) to <repo>/contracts/generated

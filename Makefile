@@ -8,10 +8,11 @@
 # "devEngines.runtime".
 
 .DEFAULT_GOAL := help
-.PHONY: help setup verify verify-fast test contracts evals filters
+.PHONY: help setup verify verify-fast test contracts evals filters secrets
 
 help:
-	@echo "make setup        install locked Python and TypeScript dependencies"
+	@echo "make setup        install locked Python and TypeScript dependencies, and the"
+	@echo "                  pre-commit secret scan (git core.hooksPath=.githooks)"
 	@echo "make verify       preflight, format check, lint, type check, unit tests,"
 	@echo "                  contracts drift; stops at the first failing stage"
 	@echo "                  PACKAGE=web limits it to one package (CI runs one job each)"
@@ -21,12 +22,15 @@ help:
 	@echo "make contracts    regenerate contracts/generated/ (JSON Schema and TypeScript)"
 	@echo "                  from the Pydantic models; never edit generated/ by hand"
 	@echo "make evals        run the eval cases under evals/ and print each verdict"
+	@echo "make secrets      scan commits since main and staged changes for secrets"
+	@echo "                  (pinned gitleaks); RANGE=a..b scans that range, as CI does"
 	@echo "make filters      regenerate .github/path-filters.json (CI path filters)"
 	@echo "                  from the package graph in scripts/verify.py"
 
 setup:
 	uv sync --locked --all-packages
 	pnpm install --frozen-lockfile
+	uv run --locked python scripts/secrets.py --install-hook
 
 verify:
 	uv run --locked python scripts/verify.py$(if $(PACKAGE), --package $(PACKAGE))
@@ -43,6 +47,9 @@ contracts:
 
 evals:
 	uv run --locked pytest evals -s -q
+
+secrets:
+	uv run --locked python scripts/secrets.py$(if $(RANGE), --range $(RANGE))
 
 filters:
 	uv run --locked python scripts/verify.py --write-filters
