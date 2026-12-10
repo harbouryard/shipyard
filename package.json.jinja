@@ -1,0 +1,18 @@
+{
+  "name": "{{ project_name }}",
+  "private": true,
+  "packageManager": "pnpm@12.28.0",
+  "devEngines": {
+    "runtime": {
+      "name": "node",
+      "version": "26.15.0",
+      "onFail": "download"
+    }
+  },
+  "scripts": {
+    "check:pnpm": "node -e \"const want=require('./package.json').packageManager.replace('pnpm@','');const ua=process.env.npm_config_user_agent||'';if(!ua.startsWith('pnpm/'+want+' ')){console.error('pnpm in use ('+ua+') does not match packageManager pnpm@'+want);process.exit(1)}\""
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10"
+  }
+}

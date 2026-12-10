@@ -1,0 +1,31 @@
+# One owner per path. Each owner is a team that needs write access
+# to the repo and at least two members, so an author's PR can be approved.
+# Add a line here for every new top-level folder when it is scaffolded.
+# Last matching pattern wins, so the catch-all comes first and
+# sub-paths come after their parent.
+
+*                     @{{ github_org }}/maintainers
+/.github/             @{{ github_org }}/maintainers
+/scripts/             @{{ github_org }}/maintainers
+/copier.yml           @{{ github_org }}/maintainers
+/.gitleaks.toml       @{{ github_org }}/security
+/.githooks/           @{{ github_org }}/security
+/scripts/secrets.py   @{{ github_org }}/security
+/.github/workflows/secrets.yml @{{ github_org }}/security
+/docs/                @{{ github_org }}/docs-owners
+/docs/adr/            @{{ github_org }}/tech-leads
+
+/intent/              @{{ github_org }}/product-owners
+/specs/               @{{ github_org }}/tech-leads
+
+/agent-api/           @{{ github_org }}/backend
+/web/                 @{{ github_org }}/frontend
+/contracts/           @{{ github_org }}/tech-leads
+/tools/               @{{ github_org }}/security
+
+/evals/               @{{ github_org }}/security
+/evals/cases/         @{{ github_org }}/product-owners
+
+/ops/                 @{{ github_org }}/platform
+/lessons/             @{{ github_org }}/service-owners
+/.claude/             @{{ github_org }}/platform

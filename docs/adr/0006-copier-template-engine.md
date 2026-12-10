@@ -61,9 +61,13 @@ Negative:
 
 Follow-ups:
 
-- Scaffold `copier.yml` and the rendered-project CI job. Done: a minimal
-  `copier.yml` (one question, nothing templated yet) and the `template
+- Scaffold `copier.yml` and the rendered-project CI job. Done: the `template
   self-test` job in `.github/workflows/template.yml`.
+- Define the questions, path ownership and release policy. Done in v0.1.0:
+  `copier.yml` asks two questions and names the project-owned paths that
+  updates never write. Templated files are `.jinja` twins of real files, so
+  this repository stays a working project. `CHANGELOG.md` holds the
+  major/minor/patch policy and the migration notes for each release.
 
 ## Applicability
 

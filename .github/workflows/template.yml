@@ -43,6 +43,12 @@ jobs:
           echo "rendered files: $(git -C "$RUNNER_TEMP/selftest" ls-files --others | wc -l)"
           cat "$RUNNER_TEMP/selftest/.copier-answers.yml"
 
+      # The default answers must reproduce this repository byte for byte, the
+      # .jinja twins must match their real files, and the template must never
+      # change CLAUDE.md from `## Project` down (copier.yml, CHANGELOG.md).
+      - name: Template check
+        run: uv run --no-project python .github/template_check.py --rendered "$RUNNER_TEMP/selftest"
+
       # Reads "packageManager" from the checkout's package.json. The render
       # copies that file unchanged, and the rendered project's preflight
       # (check:pnpm) fails if the two ever differ.

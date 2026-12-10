@@ -1,21 +1,36 @@
 # Copier template definition (ADR 0006). Create a project with
 #
-#     uvx copier copy gh:harbouryard/shipyard my-project
+#     uvx copier copy --vcs-ref v0.1.0 gh:harbouryard/shipyard my-project
 #
-# and later pull template changes into it with `uvx copier update`.
+# and later pull template changes into it with `uvx copier update`. Read
+# CHANGELOG.md first: it says what each release changes and what to run after.
 #
-# Deliberately minimal: one question, and no source file is templated yet, so
-# the rendered project is this repository's tracked files plus its answers
-# file, and the lockfiles stay valid. Only files ending in .jinja are rendered;
-# everything else is copied byte for byte. CI renders a project with the
-# default answers and runs its `make verify` (.github/workflows/template.yml).
+# This repository is itself a working project, so nothing is templated in
+# place. A templated file has a `<file>.jinja` twin next to the real file;
+# Copier renders the twin and skips the real file. Twins are generated from the
+# real files (.github/template_check.py --write-twins), and CI checks that a
+# render with the default answers reproduces this repository byte for byte
+# (.github/workflows/template.yml).
+#
+# Ownership. Every path is one of:
+#   template-owned  everything not listed below. `copier update` merges
+#                   template changes into it (3-way, conflicts marked inline).
+#   project-owned   the paths in PROJECT_OWNED below. Written once by
+#                   `copier copy`; `copier update` never reads or writes them.
+#   template-only   the first _exclude block. Never rendered.
+# Two more rules:
+#   - Files a project adds are never touched: Copier only handles the
+#     template's own paths.
+#   - CLAUDE.md is template-owned, but the template never changes the lines from
+#     `## Project` to the end (CI checks this), so a project's text there always
+#     survives the merge.
 
 _min_copier_version: "9.19"
 _templates_suffix: .jinja
 _answers_file: .copier-answers.yml
 
-# Copier's default excludes, plus files that only make sense in the template.
 _exclude:
+  # Copier's defaults.
   - copier.yaml
   - copier.yml
   - "~*"
@@ -24,9 +39,59 @@ _exclude:
   - .git
   - .DS_Store
   - .svn
+  # Template-only.
+  - CHANGELOG.md
   - .github/workflows/template.yml
+  - .github/template_check.py
+  # PROJECT_OWNED, during updates only. Both the old and the new render leave
+  # them out, so no template change can reach them. Keep this list and
+  # _skip_if_exists in step.
+  - |-
+    {%- if _copier_operation == "update" %}
+    contracts/src/shipyard_contracts/domain/
+    .github/CODEOWNERS
+    .env.example
+    uv.lock
+    pnpm-lock.yaml
+    intent/**
+    specs/**
+    lessons/**
+    ops/**
+    evals/cases/**
+    !intent/README.md
+    !specs/README.md
+    !specs/reference/
+    !specs/reference/**
+    !lessons/README.md
+    !ops/README.md
+    !evals/cases/README.md
+    !evals/cases/reference/
+    !evals/cases/reference/**
+    {%- endif %}
+
+# PROJECT_OWNED, during copies: never overwrite one that already exists (for
+# example when copying onto an existing project).
+_skip_if_exists:
+  - contracts/src/shipyard_contracts/domain/**
+  - .github/CODEOWNERS
+  - .env.example
+  - uv.lock
+  - pnpm-lock.yaml
 
 project_name:
   type: str
-  help: Project name, as people write it
+  help: Project slug, used as the name of the root package.json
   default: shipyard
+  validator: >-
+    {% if not (project_name | regex_search('^[a-z][a-z0-9-]*$')) %}
+    Use lowercase letters, digits and hyphens, starting with a letter.
+    {% endif %}
+
+github_org:
+  type: str
+  help: GitHub organisation that owns the repo; its teams own paths in CODEOWNERS
+  default: harbouryard
+  validator: >-
+    {% if not (github_org | regex_search('^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$')) %}
+    Use a GitHub organisation name: letters, digits and inner hyphens.
+    {% endif %}
