@@ -1,0 +1,77 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make verify)",
+      "Bash(make verify *)",
+      "Bash(make verify-fast)",
+      "Bash(make test)",
+      "Bash(make evals)",
+      "Bash(uv run --locked pytest)",
+      "Bash(uv run --locked pytest *)",
+      "Bash(pnpm -r test)",
+      "Bash(pnpm --filter * test)"
+    ],
+    "ask": [
+      "Edit(/.claude/**)",
+      "Edit(/docs/adr/**)"
+    ],
+    "deny": [
+      "Read(**/.env*)",
+      "Edit(**/.env*)",
+      "Read(**/secrets/**)",
+      "Edit(**/secrets/**)",
+      "Read(**/.secrets/**)",
+      "Edit(**/.secrets/**)",
+      "Read(**/*.pem)",
+      "Read(**/*.key)",
+      "Read(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Read(**/credentials*)",
+      "Read(~/.ssh/**)",
+      "Read(**/customer-data/**)",
+      "Read(**/customer_data/**)",
+      "Read(**/prod-data/**)",
+      "Read(**/production-data/**)",
+      "Read(**/dumps/**)",
+      "Read(**/exports/**)",
+      "Read(**/*.dump)",
+      "Read(**/*.bak)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit|Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-generated.mjs\"", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-evals-on-fix.mjs\"", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-secrets.mjs\"", "timeout": 5 }
+        ]
+      },
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/tool-risk-tier.mjs\"", "timeout": 5 }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/format-changed-file.mjs\"", "timeout": 10 }
+        ]
+      }
+    ]
+  }
+}
