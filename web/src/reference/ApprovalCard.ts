@@ -1,5 +1,8 @@
 // Shows one paused tool call and takes the decision. An irreversible call
-// needs a second, explicit confirmation before "approve" is sent.
+// needs a second, explicit confirmation. The server enforces it: the first
+// Approve asks the server for a confirmation token (onRequestConfirmation) and
+// runs nothing; "Confirm and send" sends the token back. The card's own step
+// only guards against misclicks.
 import type { ApprovalRequest } from "@shipyard/contracts";
 import { createElement as h, type ReactElement, useState } from "react";
 
@@ -18,18 +21,25 @@ export function onApprove(
 export interface ApprovalCardProps {
   request: ApprovalRequest;
   onDecide: (approved: boolean) => void;
+  /** Asks the server to hold an irreversible approval for confirmation;
+   * resolves true once it has issued a token. */
+  onRequestConfirmation?: () => Promise<boolean>;
   initialStep?: CardStep;
 }
 
 export function ApprovalCard({
   request,
   onDecide,
+  onRequestConfirmation,
   initialStep = "ask",
 }: ApprovalCardProps): ReactElement {
   const [step, setStep] = useState<CardStep>(initialStep);
   const call = request.tool_call;
-  const approve = () =>
-    onApprove(request, step) === "send" ? onDecide(true) : setStep("confirm");
+  const approve = () => {
+    if (onApprove(request, step) === "send") return onDecide(true);
+    if (!onRequestConfirmation) return setStep("confirm");
+    void onRequestConfirmation().then((ok) => ok && setStep("confirm"));
+  };
   return h(
     "section",
     {

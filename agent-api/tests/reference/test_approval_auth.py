@@ -46,11 +46,6 @@ D2 = pytest.mark.xfail(
     raises=AssertionError,
     reason="D-2: approvals are anonymous, unattributed and single-step",
 )
-D3 = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="D-3: ApprovalDecision.approved is not a StrictBool",
-)
 
 
 @dataclass
@@ -141,7 +136,6 @@ def _decided(evs: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [e for e in evs if e["type"] == "approval_decided"]
 
 
-@D2
 def test_d2_unauthenticated_approval_is_401(api: Api) -> None:
     run_id, request_id = api.start()
     body = {"request_id": request_id, "approved": True}
@@ -157,7 +151,6 @@ def test_d2_unauthenticated_approval_is_401(api: Api) -> None:
     assert read_outbox(api.outbox) == []
 
 
-@D2
 def test_d2_every_route_but_healthz_requires_auth(api: Api) -> None:
     run_id, _ = api.start()
     app = api.client.app
@@ -188,7 +181,6 @@ def test_d2_every_route_but_healthz_requires_auth(api: Api) -> None:
             assert r.status_code == 401, f"{method} {path} -> {r.status_code}"
 
 
-@D3
 @pytest.mark.parametrize("approved", ["yes", 1, "true"])
 def test_d3_approved_not_a_bool_is_422(api: Api, approved: object) -> None:
     run_id, request_id = api.start()
@@ -199,7 +191,6 @@ def test_d3_approved_not_a_bool_is_422(api: Api, approved: object) -> None:
     assert read_outbox(api.outbox) == []
 
 
-@D2
 def test_d2_irreversible_single_decision_sends_nothing(api: Api) -> None:
     run_id, request_id = api.start()
     r = api.approve(run_id, {"request_id": request_id, "approved": True})
@@ -211,7 +202,6 @@ def test_d2_irreversible_single_decision_sends_nothing(api: Api) -> None:
     assert evs[-1]["type"] == "approval_requested"
 
 
-@D2
 def test_d2_confirmation_round_trip(api: Api) -> None:
     run_id, request_id = api.start()
     first = api.approve(run_id, {"request_id": request_id, "approved": True})
@@ -250,7 +240,6 @@ def test_d2_confirmation_round_trip(api: Api) -> None:
     assert token not in json.dumps(evs)
 
 
-@D2
 def test_d2_confirmation_token_is_bound_to_principal_and_value(api: Api) -> None:
     run_id, request_id = api.start()
     first = api.approve(run_id, {"request_id": request_id, "approved": True})
@@ -273,7 +262,6 @@ def test_d2_confirmation_token_is_bound_to_principal_and_value(api: Api) -> None
     assert len(read_outbox(api.outbox)) == 1
 
 
-@D2
 def test_d2_expired_confirmation_token_is_refused(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -348,11 +336,6 @@ def test_d2_unattributed_decision_in_journal_never_dispatches(tmp_path: Path) ->
     journal.close()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=(AssertionError, pytest.fail.Exception),
-    reason="D-2: Journal.append writes approval events for any caller",
-)
 @pytest.mark.parametrize("type_", ["approval_decided", "approval_requested"])
 def test_d2_journal_append_refuses_approval_events(tmp_path: Path, type_: str) -> None:
     journal = Journal(tmp_path / "journal.db")

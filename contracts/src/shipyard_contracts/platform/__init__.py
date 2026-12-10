@@ -2,7 +2,11 @@
 
 from pydantic import BaseModel
 
-from shipyard_contracts.platform.approvals import ApprovalDecision, ApprovalRequest
+from shipyard_contracts.platform.approvals import (
+    ApprovalAccepted,
+    ApprovalDecision,
+    ApprovalRequest,
+)
 from shipyard_contracts.platform.events import (
     AgentEvent,
     ApprovalDecided,
@@ -18,6 +22,7 @@ from shipyard_contracts.platform.tools import RiskTier, ToolCall, ToolSpec
 
 __all__ = [
     "AgentEvent",
+    "ApprovalAccepted",
     "ApprovalDecided",
     "ApprovalDecision",
     "ApprovalRequest",
@@ -41,6 +46,7 @@ MODELS: tuple[type[BaseModel], ...] = (
     ToolCall,
     ApprovalRequest,
     ApprovalDecision,
+    ApprovalAccepted,
     AgentEvent,
     RunRecord,
 )

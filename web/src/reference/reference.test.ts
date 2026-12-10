@@ -50,7 +50,14 @@ const decided: AgentEvent[] = [
     run_id: RUN,
     seq: 4,
     type: "approval_decided",
-    decision: { request_id: "apr_c2", approved: true },
+    decision: {
+      request_id: "apr_c2",
+      approved: true,
+      confirmation_token: null,
+    },
+    decided_by: "dev-approver",
+    decided_at: "2026-12-10T09:00:00Z",
+    confirmed_at: "2026-12-10T09:00:05Z",
   },
   {
     run_id: RUN,
