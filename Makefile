@@ -8,7 +8,7 @@
 # "devEngines.runtime".
 
 .DEFAULT_GOAL := help
-.PHONY: help setup verify verify-fast test contracts
+.PHONY: help setup verify verify-fast test contracts evals
 
 help:
 	@echo "make setup        install locked Python and TypeScript dependencies"
@@ -19,6 +19,7 @@ help:
 	@echo "make test         Python and TypeScript tests only"
 	@echo "make contracts    regenerate contracts/generated/ (JSON Schema and TypeScript)"
 	@echo "                  from the Pydantic models; never edit generated/ by hand"
+	@echo "make evals        run the eval cases under evals/ and print each verdict"
 
 setup:
 	uv sync --locked --all-packages
@@ -36,3 +37,6 @@ test:
 
 contracts:
 	uv run --locked python -m shipyard_contracts.export --write
+
+evals:
+	uv run --locked pytest evals -s -q
