@@ -12,7 +12,9 @@ export function describe(event: AgentEvent): string {
     case "approval_requested":
       return `approval requested (${event.request.risk_tier})`;
     case "approval_decided":
-      return event.decision.approved ? "approved" : "rejected";
+      return `${event.decision.approved ? "approved" : "rejected"}${
+        event.decided_by ? ` by ${event.decided_by}` : ""
+      }`;
     case "run_finished":
       return `run ${event.status}`;
     default: {

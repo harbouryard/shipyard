@@ -2,7 +2,7 @@
 
 from typing import Annotated, Literal
 
-from pydantic import ConfigDict, Field, JsonValue, RootModel
+from pydantic import AwareDatetime, ConfigDict, Field, JsonValue, RootModel
 
 from shipyard_contracts.platform._base import Contract
 from shipyard_contracts.platform.approvals import ApprovalDecision, ApprovalRequest
@@ -48,9 +48,24 @@ class ApprovalRequested(_Envelope):
 
 
 class ApprovalDecided(_Envelope):
+    """A final decision, recorded by the server. For an approved irreversible
+    call it is appended only once the approver has confirmed.
+
+    The stamps are nullable so journals written before they existed still
+    load; before_tool_call refuses to dispatch on a decision without them.
+    """
+
     type: Literal["approval_decided"]
     decision: ApprovalDecision
     """useRunEvents closes the card in every tab; approval_policy eval."""
+    decided_by: str | None = None
+    """before_tool_call and send_notice; EventTimeline; the audit trail. The
+    authenticated approver's principal id, never sent by the client."""
+    decided_at: AwareDatetime | None = None
+    """EventTimeline; the audit trail. Server time of the decision."""
+    confirmed_at: AwareDatetime | None = None
+    """before_tool_call and send_notice dispatch an irreversible call only
+    when set; the audit trail. Server time of the approver's confirmation."""
 
 
 class RunFinished(_Envelope):

@@ -1,0 +1,40 @@
+{
+  "additionalProperties": false,
+  "description": "The approval endpoint's answer to an accepted ApprovalDecision.",
+  "properties": {
+    "accepted": {
+      "title": "Accepted",
+      "type": "boolean"
+    },
+    "confirmation_token": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Confirmation Token"
+    },
+    "expires_at": {
+      "anyOf": [
+        {
+          "format": "date-time",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "title": "Expires At"
+    }
+  },
+  "required": [
+    "accepted",
+    "confirmation_token",
+    "expires_at"
+  ],
+  "title": "ApprovalAccepted",
+  "type": "object"
+}
