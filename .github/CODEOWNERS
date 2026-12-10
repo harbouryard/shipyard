@@ -8,6 +8,10 @@
 /.github/             @harbouryard/maintainers
 /scripts/             @harbouryard/maintainers
 /copier.yml           @harbouryard/maintainers
+/.gitleaks.toml       @harbouryard/security
+/.githooks/           @harbouryard/security
+/scripts/secrets.py   @harbouryard/security
+/.github/workflows/secrets.yml @harbouryard/security
 /docs/                @harbouryard/docs-owners
 /docs/adr/            @harbouryard/tech-leads
 

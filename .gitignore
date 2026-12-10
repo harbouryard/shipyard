@@ -10,3 +10,30 @@ __pycache__/
 node_modules/
 *.tsbuildinfo
 dist/
+
+# Environment files hold real values. Only the name-only template is tracked
+# (ADR 0008).
+.env
+.env.*
+*.env
+!.env.example
+
+# Tenant exports, dumps and anything else that could hold real customer data.
+# These never enter a working copy that is under git (ADR 0005, ADR 0008).
+tenant-exports/
+tenant_exports/
+exports/
+customer-data/
+customer_data/
+prod-data/
+production-data/
+dumps/
+*.dump
+*.bak
+*.sql.gz
+*.tenant.json
+*-tenant-export.*
+*_tenant_export.*
+
+# Tool caches (the pinned gitleaks binary lives in .cache/gitleaks/).
+.cache/

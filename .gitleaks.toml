@@ -1,0 +1,26 @@
+# Secret scan config, shared by the pre-commit hook and CI (ADR 0008).
+# Run through `make secrets`, which pins the gitleaks version.
+#
+# This file can only tighten the default rules. Every allowlist entry must be
+# narrow (one path or one exact value), carry a comment saying why the value is
+# synthetic, and be reviewed by the owner in .github/CODEOWNERS. Never allowlist
+# a whole folder or a file type.
+
+title = "shipyard"
+
+[extend]
+useDefault = true
+
+# Mirrors the Claude no-secrets hook: data folders hold synthetic records only,
+# so every email address there must be on a reserved test domain (ADR 0005).
+[[rules]]
+id = "non-test-email-in-data"
+description = "Email address outside the reserved test domains in a data folder"
+regex = '''[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}'''
+path = '''(?:^|/)(?:evals|lessons|ops)/|(?:^|/)fixtures/'''
+
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = [
+  '''@(?:[A-Za-z0-9-]+\.)*(?:example\.(?:test|com|org|net)|test|example|invalid|localhost)$''',
+]
