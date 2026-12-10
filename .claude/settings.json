@@ -59,13 +59,19 @@
         ]
       },
       {
-        "matcher": "Edit|Write|MultiEdit",
+        "matcher": "Edit|Write|MultiEdit|Bash|PowerShell",
         "hooks": [
           { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/tool-risk-tier.mjs\"", "timeout": 5 }
         ]
       }
     ],
     "PostToolUse": [
+      {
+        "matcher": "Bash|PowerShell",
+        "hooks": [
+          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/tool-risk-tier.mjs\"", "timeout": 5 }
+        ]
+      },
       {
         "matcher": "Edit|Write|MultiEdit",
         "hooks": [
