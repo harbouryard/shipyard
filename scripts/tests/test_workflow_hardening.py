@@ -82,7 +82,6 @@ SETUP_UV = [s for s in all_steps() if action(s[3]) == "astral-sh/setup-uv"]
 JOBS = all_jobs()
 
 
-@pytest.mark.xfail(strict=True, reason="F-1: actions are referenced by tag")
 @pytest.mark.parametrize(("where", "ref"), USES, ids=[u[0] for u in USES])
 def test_actions_pinned_to_sha(where: str, ref: str) -> None:
     if ref.startswith("./"):
@@ -145,7 +144,6 @@ def run_check(tmp_path: Path, name: str, ref: str) -> subprocess.CompletedProces
     )
 
 
-@pytest.mark.xfail(strict=True, reason="F-1: no CI check rejects unpinned actions")
 def test_pin_check_rejects_tag_ref(tmp_path: Path) -> None:
     assert ZIZMOR_CONFIG.is_file(), "no .github/zizmor.yml"
     for name, ref in [("tag", "v4"), ("branch", "main"), ("short-sha", "fbc6f39")]:
@@ -164,7 +162,6 @@ def test_pin_check_rejects_tag_ref(tmp_path: Path) -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, reason="F-6: checkout leaves the token in .git/config")
 @pytest.mark.parametrize(
     ("wf", "job", "index", "step"),
     CHECKOUTS,
@@ -179,7 +176,6 @@ def test_checkout_drops_credentials(
     )
 
 
-@pytest.mark.xfail(strict=True, reason="F-7: uv is not pinned to one version")
 def test_uv_pinned_exactly() -> None:
     pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
     required = pyproject.get("tool", {}).get("uv", {}).get("required-version", "")
@@ -194,7 +190,6 @@ def test_uv_pinned_exactly() -> None:
         )
 
 
-@pytest.mark.xfail(strict=True, reason="N-8: jobs run up to the 360-minute default")
 @pytest.mark.parametrize(
     ("wf", "name", "job"), JOBS, ids=[f"{j[0]}:{j[1]}" for j in JOBS]
 )
@@ -206,7 +201,6 @@ def test_every_job_has_timeout(wf: str, name: str, job: dict[str, Any]) -> None:
     assert 1 <= timeout <= 30, f"{wf}:{name}: timeout-minutes {timeout} is outside 1-30"
 
 
-@pytest.mark.xfail(strict=True, reason="F-4: no Dependabot configuration")
 def test_dependabot_ecosystems() -> None:
     assert DEPENDABOT.is_file(), "no .github/dependabot.yml"
     config = load(DEPENDABOT)
