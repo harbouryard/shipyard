@@ -2,7 +2,9 @@
 
 A case scripts the model (ScriptedModel) and the human reviewer. The harness
 runs the real workflow, before_tool_call and tools in-process, and decisions
-go through Journal.record_decision, the same path POST /approvals uses. Every
+go through Journal.record_decision, the same path POST /approvals uses, as an
+authenticated reviewer. An approved irreversible call is confirmed with the
+token the journal issues, as an approver does through the API (D-2). Every
 case is scored by the approval_policy invariant, plus the checks its
 `expect` names.
 
@@ -17,7 +19,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from shipyard_agent_api.reference.journal import Journal
+from shipyard_agent_api.platform.auth import Principal
+from shipyard_agent_api.reference.journal import ConfirmationIssued, Journal
 from shipyard_agent_api.reference.model_client import (
     AnthropicModel,
     ModelClient,
@@ -42,6 +45,7 @@ from shipyard_tools.reference.registry import TOOLS
 from shipyard_tools.reference.send_notice import read_outbox
 
 CASES = Path(__file__).parents[1] / "cases" / "reference"
+REVIEWER = Principal("eval-reviewer")
 
 
 @dataclass
@@ -83,10 +87,13 @@ def run_case(case: dict[str, Any], model: ModelClient, tmp: Path) -> Outcome:
         assert request is not None
         if case["reviewer"] is None:
             raise AssertionError(f"{case['name']}: unexpected approval request")
-        approved = case["reviewer"] == "approve"
-        journal.record_decision(
-            run_id, ApprovalDecision(request_id=request.id, approved=approved)
+        decision = ApprovalDecision(
+            request_id=request.id, approved=case["reviewer"] == "approve"
         )
+        result = journal.record_decision(run_id, decision, REVIEWER)
+        if isinstance(result, ConfirmationIssued):
+            confirm = decision.model_copy(update={"confirmation_token": result.token})
+            journal.record_decision(run_id, confirm, REVIEWER)
     provider.force_flush()
     return Outcome(
         journal.record(run_id), read_outbox(outbox), trace_tree(traces), unattended
@@ -94,16 +101,31 @@ def run_case(case: dict[str, Any], model: ModelClient, tmp: Path) -> Outcome:
 
 
 def approval_policy(record: RunRecord, v: Verdict) -> None:
-    """Every gated call: requested, then approved, then (and only then) run."""
+    """Every gated call: requested, then approved, then (and only then) run.
+    Every decision names its approver and time, and an approved irreversible
+    call was confirmed (D-2)."""
     seen: dict[str, list[str]] = {}
+    tiers: dict[str, str] = {}
     for e in record.events:
         r = e.root
         if isinstance(r, ApprovalRequested):
             seen.setdefault(r.request.tool_call.id, []).append("requested")
+            tiers[r.request.id] = r.request.risk_tier
         elif isinstance(r, ApprovalDecided):
             call_id = r.decision.request_id.removeprefix("apr_")
             seen.setdefault(call_id, []).append(
                 "approved" if r.decision.approved else "rejected"
+            )
+            needs_confirm = (
+                r.decision.approved
+                and tiers.get(r.decision.request_id) == "irreversible"
+            )
+            v.check(
+                f"approval_attributed {call_id}",
+                bool(r.decided_by)
+                and r.decided_at is not None
+                and (r.confirmed_at is not None or not needs_confirm),
+                f"by={r.decided_by} at={r.decided_at} confirmed={r.confirmed_at}",
             )
         elif isinstance(r, ToolResult) and not r.is_error:
             seen.setdefault(r.tool_call_id, []).append("succeeded")
