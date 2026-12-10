@@ -20,7 +20,7 @@ from shipyard_contracts.platform import AgentEvent, ApprovalRequested
 from shipyard_tools.reference.send_notice import read_outbox
 
 SCRIPT = Path(__file__).parent / "scripts_notice.json"
-PROMPT = "Read doc-002 and tell ops@example.test about the Gate B change."
+PROMPT = "Read doc-002 and tell ops@example.test about the north entrance change."
 
 
 class Server:

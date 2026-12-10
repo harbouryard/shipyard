@@ -31,7 +31,7 @@ test("AgentEvent narrows on type", () => {
   const call: ToolCall = {
     id: "call_1",
     tool_name: "lookup_order",
-    arguments: { order_id: "ORD-0001" },
+    arguments: { record_id: "REC-0001" },
   };
   const record: RunRecord = {
     id: "run_1",

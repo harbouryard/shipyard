@@ -35,7 +35,7 @@ def test_every_tool_declares_its_tier() -> None:
 def test_lookup_returns_fixture_text() -> None:
     out = lookup_document(LookupDocumentInput(doc_id="doc-001"))
     assert out["doc_id"] == "doc-001"
-    assert "Crane C-4" in out["text"]
+    assert "db-4" in out["text"]
 
 
 def test_lookup_unknown_document() -> None:

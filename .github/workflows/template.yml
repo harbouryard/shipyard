@@ -35,10 +35,11 @@ jobs:
           enable-cache: true
 
       # --vcs-ref HEAD renders the checked-out commit (the PR merge commit),
-      # from tracked files only, instead of the latest release tag.
+      # from tracked files only, instead of the latest release tag. github_org
+      # has no default, so the self-test names this repository's organisation.
       - name: Render a project with default answers
         run: |
-          uvx "copier@${COPIER_VERSION}" copy --defaults --vcs-ref HEAD . "$RUNNER_TEMP/selftest"
+          uvx "copier@${COPIER_VERSION}" copy --defaults --data github_org=harbouryard --vcs-ref HEAD . "$RUNNER_TEMP/selftest"
           git -C "$RUNNER_TEMP/selftest" init -q
           echo "rendered files: $(git -C "$RUNNER_TEMP/selftest" ls-files --others | wc -l)"
           cat "$RUNNER_TEMP/selftest/.copier-answers.yml"
