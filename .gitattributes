@@ -1,2 +1,6 @@
-# Written only by `make contracts`; LF everywhere so Windows checkouts do not drift.
+# LF everywhere, whatever core.autocrlf says, so Windows checkouts match CI
+# and the format check does not fail on CRLF.
+* text=auto eol=lf
+
+# Written only by `make contracts`.
 contracts/generated/** text eol=lf linguist-generated=true
