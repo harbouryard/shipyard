@@ -40,7 +40,7 @@ class Harness:
     def start(self, run_id: str = "run_t") -> str:
         with self.tracer.start_as_current_span("run reference_agent") as span:
             self.journal.create_run(
-                run_id, "Tell ops about Gate B", traceparent_of(span)
+                run_id, "Tell ops about the north entrance", traceparent_of(span)
             )
         return run_id
 

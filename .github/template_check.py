@@ -29,7 +29,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# Default answers, as written in copier.yml, mapped to their Jinja placeholders.
+# The answers the self-test renders with (template.yml passes github_org with
+# --data, since it has no default), mapped to their Jinja placeholders.
 ORG = ("@harbouryard/", "@{{ github_org }}/")
 NAME = ('"name": "shipyard"', '"name": "{{ project_name }}"')
 
@@ -37,9 +38,12 @@ NAME = ('"name": "shipyard"', '"name": "{{ project_name }}"')
 TWINS: dict[str, tuple[tuple[str, str], ...]] = {
     "package.json": (NAME,),
     ".github/CODEOWNERS": (ORG,),
+    ".github/AREA.md": (ORG,),
+    ".githooks/README.md": (ORG,),
     ".claude/README.md": (ORG,),
     "agent-api/README.md": (ORG,),
     "contracts/README.md": (ORG,),
+    "docs/README.md": (ORG,),
     "docs/adr/README.md": (ORG,),
     "evals/README.md": (ORG,),
     "evals/cases/README.md": (ORG,),

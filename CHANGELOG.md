@@ -55,7 +55,7 @@ routine steps for any release that touches a manifest are:
 - The template can be used with Copier. It asks two questions:
   - `project_name`: the name of the root `package.json`
   - `github_org`: the organisation in `.github/CODEOWNERS` and in each area
-    README's Owner line
+    README's Owner line. It has no default, so every project names its own.
 - Path ownership is set in `copier.yml`. Updates never write these
   project-owned paths:
   - `contracts/src/shipyard_contracts/domain/`
@@ -66,8 +66,8 @@ routine steps for any release that touches a manifest are:
     `evals/cases/` except their `README.md` and `reference/`
 
   Updates never change the `## Project` section of `CLAUDE.md` either.
-- A template self-test in CI. It renders a project with the default answers,
-  checks that the result is byte-identical to the template repository, and
+- A template self-test in CI. It renders a project with the default answers
+  (and `github_org=harbouryard`), checks that the result is byte-identical to the template repository, and
   runs the project's `make verify`.
 
 ### Migration notes
