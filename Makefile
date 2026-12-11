@@ -2,7 +2,9 @@
 # they run the same under sh and cmd.exe. CI calls `make verify`, nothing else,
 # so a green local run means a green CI run.
 #
-# Prerequisites: make, uv >= 0.12, and pnpm >= 9.7 on any Node that can run it.
+# Prerequisites: make, uv at the exact [tool.uv] required-version in
+# pyproject.toml (`uv self update <version>`), and pnpm >= 9.7 on any Node
+# that can run it.
 # uv installs the Python in .python-version; pnpm switches itself to the
 # version in package.json "packageManager" and downloads the Node in
 # "devEngines.runtime".

@@ -1,0 +1,39 @@
+# Keeps the lockfiles and the SHA-pinned actions current (review F-4).
+# Security updates come from the repository's Dependabot settings, not from
+# this file; these are the routine version updates.
+#
+# cooldown: a release must be a week old before Dependabot proposes it, so a
+# compromised release that is pulled quickly never reaches a PR. One grouped
+# PR per ecosystem keeps review load to three PRs a week at most.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: npm # reads pnpm-lock.yaml
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      javascript:
+        patterns: ["*"]
+
+  # Updates the SHA and its `# vX.Y.Z` comment together.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
