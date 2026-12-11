@@ -4,8 +4,14 @@ import json
 from pathlib import Path
 
 import pytest
+from shipyard_agent_api.platform.auth import Principal
 from shipyard_agent_api.reference.hook import Block, Dispatch, Suspend, before_tool_call
-from shipyard_agent_api.reference.journal import Journal, NotPending
+from shipyard_agent_api.reference.journal import (
+    ConfirmationIssued,
+    Decided,
+    Journal,
+    NotPending,
+)
 from shipyard_agent_api.reference.model_client import ScriptedModel
 from shipyard_agent_api.reference.telemetry import (
     setup_tracing,
@@ -13,10 +19,11 @@ from shipyard_agent_api.reference.telemetry import (
     traceparent_of,
 )
 from shipyard_agent_api.reference.workflow import ToolEnv, Workflow
-from shipyard_contracts.platform import ApprovalDecision, ToolCall
+from shipyard_contracts.platform import ApprovalDecided, ApprovalDecision, ToolCall
 from shipyard_tools.reference.send_notice import read_outbox
 
 SCRIPT = Path(__file__).parent / "scripts_notice.json"
+APPROVER = Principal("test-approver")
 
 
 class Harness:
@@ -43,6 +50,16 @@ class Harness:
                 run_id, "Tell ops about the north entrance", traceparent_of(span)
             )
         return run_id
+
+    def decide(self, run_id: str, request_id: str, approved: bool) -> ApprovalDecided:
+        """Decide as APPROVER, confirming an irreversible approval as the API does."""
+        decision = ApprovalDecision(request_id=request_id, approved=approved)
+        result = self.journal.record_decision(run_id, decision, APPROVER)
+        if isinstance(result, ConfirmationIssued):
+            confirm = decision.model_copy(update={"confirmation_token": result.token})
+            result = self.journal.record_decision(run_id, confirm, APPROVER)
+        assert isinstance(result, Decided)
+        return result.event
 
     def types(self, run_id: str) -> list[str]:
         return [e.root.type for e in self.journal.events(run_id)]
@@ -100,9 +117,7 @@ def test_approve_survives_restart_and_sends_once(h: Harness) -> None:
 
     # "Restart": a new Workflow on the same journal finds the run still waiting.
     assert h.workflow().advance(run) == "suspended"
-    h.journal.record_decision(
-        run, ApprovalDecision(request_id=request.id, approved=True)
-    )
+    h.decide(run, request.id, True)
     assert h.workflow().advance(run) == "finished"
 
     sent = read_outbox(h.outbox)
@@ -127,9 +142,7 @@ def test_reject_never_sends(h: Harness) -> None:
     h.workflow().advance(run)
     request = h.journal.pending_request(run)
     assert request is not None
-    h.journal.record_decision(
-        run, ApprovalDecision(request_id=request.id, approved=False)
-    )
+    h.decide(run, request.id, False)
     assert h.workflow().advance(run) == "finished"
     assert read_outbox(h.outbox) == []
     last_msg = [
@@ -146,16 +159,10 @@ def test_decision_must_answer_the_pending_request(h: Harness) -> None:
     request = h.journal.pending_request(run)
     assert request is not None
     with pytest.raises(NotPending):
-        h.journal.record_decision(
-            run, ApprovalDecision(request_id="apr_forged", approved=True)
-        )
-    h.journal.record_decision(
-        run, ApprovalDecision(request_id=request.id, approved=True)
-    )
+        h.decide(run, "apr_forged", True)
+    h.decide(run, request.id, True)
     with pytest.raises(NotPending):
-        h.journal.record_decision(
-            run, ApprovalDecision(request_id=request.id, approved=False)
-        )
+        h.decide(run, request.id, False)
 
 
 def test_crash_after_approved_send_does_not_send_twice(h: Harness) -> None:
@@ -164,8 +171,7 @@ def test_crash_after_approved_send_does_not_send_twice(h: Harness) -> None:
     h.workflow().advance(run)
     request = h.journal.pending_request(run)
     assert request is not None
-    decision = ApprovalDecision(request_id=request.id, approved=True)
-    h.journal.record_decision(run, decision)
+    decision = h.decide(run, request.id, True)
     from shipyard_tools.reference.send_notice import SendNoticeInput, send_notice
 
     call = request.tool_call
@@ -181,9 +187,7 @@ def test_trace_has_genai_spans(h: Harness) -> None:
     h.workflow().advance(run)
     request = h.journal.pending_request(run)
     assert request is not None
-    h.journal.record_decision(
-        run, ApprovalDecision(request_id=request.id, approved=True)
-    )
+    h.decide(run, request.id, True)
     h.workflow().advance(run)
     h.provider.force_flush()
     spans = [json.loads(line) for line in h.traces.read_text().splitlines()]
