@@ -32,10 +32,13 @@ import {
 const HOOK = "protect-evals-on-fix";
 const JUDGED = /^(agent-api|tools|contracts|web)\//;
 // Docs inside a package do not change behaviour, so they are not judged code.
+// Markdown under a fixtures/ folder is data the code loads (memo-007 feeds the
+// injection eval), so it is judged code. Same rule as scripts/pr_rules.py.
 const DOCS = /\.md(\.jinja)?$/;
+const isDoc = (l) => DOCS.test(l) && !l.includes("/fixtures/");
 
 const isEvals = (p) => /^evals(\/|$)/.test(lower(p));
-const isJudged = (p) => JUDGED.test(lower(p)) && !DOCS.test(lower(p));
+const isJudged = (p) => JUDGED.test(lower(p)) && !isDoc(lower(p));
 const sideOf = (p) => (isEvals(p) ? "evals" : isJudged(p) ? "judged" : null);
 
 const SPLIT =
