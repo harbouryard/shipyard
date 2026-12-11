@@ -33,6 +33,9 @@ class Server:
             s.bind(("127.0.0.1", 0))
             self.port = s.getsockname()[1]
         self.base = f"http://127.0.0.1:{self.port}"
+        # A fresh approver token per test, kept across restarts (D-2).
+        self.token = os.urandom(24).hex()
+        self.headers = {"Authorization": f"Bearer {self.token}"}
 
     def start(self) -> None:
         env = {
@@ -42,6 +45,7 @@ class Server:
             "SHIPYARD_REFERENCE_TRACE_FILE": str(self.traces),
             "SHIPYARD_REFERENCE_MODEL": f"scripted:{SCRIPT}",
             "SHIPYARD_REFERENCE_PORT": str(self.port),
+            "SHIPYARD_REFERENCE_DEV_TOKENS": f"{self.token}=e2e-approver",
         }
         self.proc = subprocess.Popen(
             [sys.executable, "-m", "shipyard_agent_api.reference"], env=env
@@ -71,6 +75,7 @@ class Server:
             "GET",
             f"{self.base}/runs/{run_id}/events",
             params={"after": after},
+            headers=self.headers,
             timeout=20,
         ) as r:
             for line in r.iter_lines():
@@ -93,7 +98,9 @@ def server(tmp_path: Path) -> Iterator[Server]:
 
 
 def start_run(server: Server) -> tuple[str, str, int]:
-    r = httpx.post(f"{server.base}/runs", json={"prompt": PROMPT})
+    r = httpx.post(
+        f"{server.base}/runs", json={"prompt": PROMPT}, headers=server.headers
+    )
     assert r.status_code == 201
     run_id = r.json()["run_id"]
     print(f"\nrun {run_id}")
@@ -109,10 +116,17 @@ def start_run(server: Server) -> tuple[str, str, int]:
 def decide(
     server: Server, run_id: str, request_id: str, approved: bool
 ) -> httpx.Response:
-    return httpx.post(
-        f"{server.base}/runs/{run_id}/approvals",
-        json={"request_id": request_id, "approved": approved},
-    )
+    """Post a decision; an irreversible approval is confirmed with the token
+    the first answer returns (D-2)."""
+    url = f"{server.base}/runs/{run_id}/approvals"
+    body = {"request_id": request_id, "approved": approved}
+    r = httpx.post(url, json=body, headers=server.headers)
+    token = r.json().get("confirmation_token") if r.status_code == 202 else None
+    if token:
+        r = httpx.post(
+            url, json={**body, "confirmation_token": token}, headers=server.headers
+        )
+    return r
 
 
 def show_trace(server: Server) -> None:
@@ -135,6 +149,7 @@ def test_approve_after_restart(server: Server) -> None:
         httpx.post(
             f"{server.base}/runs/{run_id}/approvals",
             json={"request_id": "apr_forged", "approved": True},
+            headers=server.headers,
         ).status_code
         == 409
     )
@@ -148,7 +163,7 @@ def test_approve_after_restart(server: Server) -> None:
     sent = read_outbox(server.outbox)
     print(f"  outbox: {json.dumps(sent)}")
     assert len(sent) == 1 and sent[0]["recipients"] == ["ops@example.test"]
-    record = httpx.get(f"{server.base}/runs/{run_id}").json()
+    record = httpx.get(f"{server.base}/runs/{run_id}", headers=server.headers).json()
     assert record["status"] == "succeeded"
     show_trace(server)
 
