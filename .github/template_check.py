@@ -12,9 +12,10 @@ Checks (exit 1 on any failure):
     uv run --no-project python .github/template_check.py [--rendered DIR]
 
 1. every twin equals what --write-twins would produce from its real file;
-2. CLAUDE.md from `## Project` to the end is the placeholder, because
-   `copier update` keeps a project's text there only while the template never
-   changes those lines;
+2. in every tracked CLAUDE.md, the lines from `## Project` to the end are the
+   placeholder, because `copier update` keeps a project's text there (its
+   Known mistakes included) only while the template never changes those
+   lines (review 2026-12-10: A-6, E-2);
 3. with --rendered DIR (a project rendered with the default answers), DIR
    holds exactly this repo's tracked files, byte for byte, minus the
    template-only files, plus the answers file.
@@ -67,6 +68,7 @@ TEMPLATE_ONLY = {
     "scripts/tests/fixtures/repo-settings/today.json",
     ".github/workflows/template.yml",
     ".github/template_check.py",
+    "scripts/tests/test_template_mechanics.py",
     "{{ _copier_conf.answers_file }}.jinja",
 }
 ANSWERS = ".copier-answers.yml"
@@ -74,6 +76,9 @@ ANSWERS = ".copier-answers.yml"
 PROJECT_PLACEHOLDER = (
     "## Project\n\n"
     "<!-- Filled by this project. Template updates never change this section. -->\n"
+    "\n"
+    "### Known mistakes\n\n"
+    "<!-- One line per mistake an agent made here, and what to do instead. -->\n"
 )
 
 
@@ -104,12 +109,30 @@ def check_twins() -> list[str]:
     return errors
 
 
+def claude_files() -> list[str]:
+    """Every tracked CLAUDE.md, at any depth."""
+    out = subprocess.run(
+        ["git", "ls-files", "-z", "--", "CLAUDE.md", ":(glob)**/CLAUDE.md"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    ).stdout.decode()
+    return sorted(p for p in out.split("\0") if p)
+
+
 def check_project_section() -> list[str]:
-    text = (ROOT / "CLAUDE.md").read_bytes().decode()
-    _, sep, tail = text.partition("## Project\n")
-    if not sep or sep + tail != PROJECT_PLACEHOLDER:
-        return ["CLAUDE.md: the template changed lines in or after `## Project`"]
-    return []
+    errors = []
+    files = claude_files()
+    if "CLAUDE.md" not in files:
+        errors.append("CLAUDE.md: not tracked")
+    for path in files:
+        text = (ROOT / path).read_bytes().decode()
+        _, sep, tail = text.partition("## Project\n")
+        if not sep or sep + tail != PROJECT_PLACEHOLDER:
+            errors.append(
+                f"{path}: the template changed lines in or after `## Project`"
+            )
+    return errors
 
 
 def check_render(rendered: Path) -> list[str]:

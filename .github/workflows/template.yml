@@ -1,7 +1,8 @@
 # Template self-test (ADR 0006): render a fresh project from this commit with
-# the default answers, then run the project's own `make verify` inside it. It
-# catches what verify in this repo cannot see: a file the render drops,
-# breaks or fails to template.
+# the default answers, then run the project's own `make setup` and `make ci`
+# inside it, with no other step (review 2026-12-10: E-4). It catches what
+# verify in this repo cannot see: a file the render drops, breaks or fails to
+# template, and a first run that needs a step nobody documented.
 #
 # Template-only: copier.yml excludes this file, so generated projects do not
 # inherit a test of a template they no longer are. Runs on every PR, because
@@ -28,7 +29,7 @@ jobs:
   self-test:
     name: template self-test
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -40,10 +41,11 @@ jobs:
       # --vcs-ref HEAD renders the checked-out commit (the PR merge commit),
       # from tracked files only, instead of the latest release tag. github_org
       # has no default, so the self-test names this repository's organisation.
+      # --trust lets the template's one task run: `git init` on main (copier.yml).
+      # Nothing here initialises the repository for it.
       - name: Render a project with default answers
         run: |
-          uvx "copier@${COPIER_VERSION}" copy --defaults --data github_org=harbouryard --vcs-ref HEAD . "$RUNNER_TEMP/selftest"
-          git -C "$RUNNER_TEMP/selftest" init -q
+          uvx "copier@${COPIER_VERSION}" copy --defaults --trust --data github_org=harbouryard --vcs-ref HEAD . "$RUNNER_TEMP/selftest"
           echo "rendered files: $(git -C "$RUNNER_TEMP/selftest" ls-files --others | wc -l)"
           cat "$RUNNER_TEMP/selftest/.copier-answers.yml"
 
@@ -67,18 +69,18 @@ jobs:
         working-directory: ${{ runner.temp }}/selftest
         run: make setup
 
-      - name: make verify (rendered project)
+      - name: make ci (rendered project)
         working-directory: ${{ runner.temp }}/selftest
         run: |
           set -o pipefail
-          make verify 2>&1 | tee "$RUNNER_TEMP/verify.log"
+          make ci 2>&1 | tee "$RUNNER_TEMP/ci.log"
 
       - name: Summary
         if: always()
         run: |
           {
-            echo "### make verify in a freshly rendered project"
+            echo "### make ci in a freshly rendered project"
             echo '```'
-            cat "$RUNNER_TEMP/verify.log" 2>/dev/null || echo "(verify did not run)"
+            cat "$RUNNER_TEMP/ci.log" 2>/dev/null || echo "(make ci did not run)"
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

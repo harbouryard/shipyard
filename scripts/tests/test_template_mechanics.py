@@ -61,10 +61,6 @@ GIT_ENV = {
 }
 
 
-def xfail(reason: str) -> pytest.MarkDecorator:
-    return pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason)
-
-
 def environ(tmp: Path) -> dict[str, str]:
     """A git environment that sees no user config and no enclosing repo."""
     home = tmp / "home"
@@ -167,15 +163,12 @@ def test_template_check_passes_untouched(
     assert done.returncode == 0, done.stdout + done.stderr
 
 
-A6 = "A-6: template_check.py reads only the root CLAUDE.md"
-
-
 @pytest.mark.parametrize(
     "claude",
     [
         "CLAUDE.md",
-        pytest.param("agent-api/CLAUDE.md", marks=xfail(A6)),
-        pytest.param("web/CLAUDE.md", marks=xfail(A6)),
+        "agent-api/CLAUDE.md",
+        "web/CLAUDE.md",
     ],
 )
 def test_template_check_protects_project_section(
@@ -189,7 +182,6 @@ def test_template_check_protects_project_section(
     assert claude in done.stderr, done.stderr
 
 
-@xfail(A6)
 def test_template_check_finds_a_new_claude_md(
     pristine: tuple[Path, dict[str, str]], tmp_path: Path
 ) -> None:
@@ -245,10 +237,6 @@ def secrets(
     return run([sys.executable, "scripts/secrets.py", *args], root, env, False)
 
 
-E4 = "E-4: a fresh copy has no git repo; secrets.py needs one with main"
-
-
-@xfail(E4)
 def test_install_hook_outside_a_repo_gives_a_hint(
     tmp_path: Path, gitleaks_cache: Path
 ) -> None:
@@ -260,7 +248,6 @@ def test_install_hook_outside_a_repo_gives_a_hint(
     assert not (root / ".git").exists(), "--install-hook created a repository"
 
 
-@xfail(E4)
 def test_secret_scan_with_no_commits_yet(tmp_path: Path, gitleaks_cache: Path) -> None:
     root, env = secrets_sandbox(tmp_path, gitleaks_cache)
     run(["git", "init", "-q", "-b", "main"], root, env)
@@ -274,7 +261,6 @@ def planted_email() -> str:
     return "ada.lovelace" + "@" + "realmail" + ".io"
 
 
-@xfail(E4)
 def test_secret_scan_without_main_still_scans(
     tmp_path: Path, gitleaks_cache: Path
 ) -> None:
@@ -313,7 +299,6 @@ def test_self_test_runs_the_template_render_tests() -> None:
     ), commands
 
 
-@xfail(E4)
 def test_self_test_runs_first_run_unaided() -> None:
     steps = self_test_steps()
     lines = [(i, line) for i, s in enumerate(steps) for line in step_lines(s)]
@@ -388,7 +373,6 @@ def copy_project(template: Path, dest: Path, env: dict[str, str]) -> None:
 
 
 @pytest.mark.template_render
-@xfail(E4)
 def test_copy_is_a_git_repo_on_main(
     template: tuple[Path, dict[str, str]], tmp_path: Path
 ) -> None:
@@ -497,7 +481,6 @@ CONFLICT = re.compile(r"^(<{7}|>{7})( |$)", re.M)
 
 
 @pytest.mark.template_render
-@xfail("E-2: Known mistakes is template-owned, so a project's entry conflicts")
 def test_update_keeps_project_known_mistakes(updated: dict[str, Any]) -> None:
     done, project = updated["done"], updated["project"]
     assert done.returncode == 0, done.stdout + done.stderr
@@ -512,7 +495,6 @@ def test_update_keeps_project_known_mistakes(updated: dict[str, Any]) -> None:
 
 
 @pytest.mark.template_render
-@xfail("E-3: template updates write into evals/cases/reference/")
 def test_update_leaves_eval_cases(updated: dict[str, Any]) -> None:
     done, project = updated["done"], updated["project"]
     assert done.returncode == 0, done.stdout + done.stderr

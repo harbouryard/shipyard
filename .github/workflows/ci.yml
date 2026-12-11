@@ -1,6 +1,7 @@
-# CI runs what a contributor runs: `make verify`, once per package, and
-# `make evals`. This file only provisions tools and decides which packages a
-# change touches; every check lives in the Makefile and scripts/verify.py.
+# CI runs what a contributor runs: parts of `make ci`, namely
+# `make ci CHECK=verify` once per package and `make ci CHECK=evals`. This file
+# only provisions tools and decides which packages a change touches; every
+# check lives in the Makefile and scripts/.
 #
 # Branch protection requires `verify` and `evals`, never the per-package
 # jobs. A job skipped by `if:` counts as passed, and the `verify` gate fails if
@@ -63,7 +64,7 @@ jobs:
       # Installs the exact pnpm in package.json "packageManager" (ADR 0003).
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: make setup
-      - run: make verify PACKAGE=contracts
+      - run: make ci CHECK=verify PACKAGE=contracts
 
   verify-contracts-ts:
     name: verify (contracts/ts)
@@ -80,7 +81,7 @@ jobs:
           enable-cache: true
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: make setup
-      - run: make verify PACKAGE=contracts/ts
+      - run: make ci CHECK=verify PACKAGE=contracts/ts
 
   verify-tools:
     name: verify (tools)
@@ -97,7 +98,7 @@ jobs:
           enable-cache: true
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: make setup
-      - run: make verify PACKAGE=tools
+      - run: make ci CHECK=verify PACKAGE=tools
 
   verify-agent-api:
     name: verify (agent-api)
@@ -114,7 +115,7 @@ jobs:
           enable-cache: true
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: make setup
-      - run: make verify PACKAGE=agent-api
+      - run: make ci CHECK=verify PACKAGE=agent-api
 
   verify-web:
     name: verify (web)
@@ -131,7 +132,7 @@ jobs:
           enable-cache: true
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: make setup
-      - run: make verify PACKAGE=web
+      - run: make ci CHECK=verify PACKAGE=web
 
   # The required check. Passes when every package job passed or was skipped
   # because nothing it depends on changed; fails otherwise, including when
@@ -176,4 +177,4 @@ jobs:
           enable-cache: true
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: make setup
-      - run: make evals
+      - run: make ci CHECK=evals

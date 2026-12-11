@@ -30,8 +30,10 @@ The skip is the live eval, which needs `ANTHROPIC_API_KEY`. Without a key, the s
 - Spans carry no content: no prompt, document or argument text goes into span attributes or events.
 - Tests and evals use `ScriptedModel`. No test may need an API key or the network.
 
-## Known mistakes
-
 ## Project
 
 <!-- Filled by this project. Template updates never change this section. -->
+
+### Known mistakes
+
+<!-- One line per mistake an agent made here, and what to do instead. -->

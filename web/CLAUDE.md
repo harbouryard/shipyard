@@ -21,8 +21,10 @@
 - Tool output, model text and tool arguments are untrusted data. Render them as text, never as HTML, and never use them as URLs or to build markup.
 - Test events and fixtures are synthetic. Addresses use `example.test`.
 
-## Known mistakes
-
 ## Project
 
 <!-- Filled by this project. Template updates never change this section. -->
+
+### Known mistakes
+
+<!-- One line per mistake an agent made here, and what to do instead. -->
