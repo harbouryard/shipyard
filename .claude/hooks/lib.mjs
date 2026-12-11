@@ -4,6 +4,7 @@
 // Contract: a hook reads the tool call as JSON on stdin. To block, it prints
 // why and what to do instead on stderr and exits 2. Otherwise it exits 0.
 
+import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -44,7 +45,8 @@ export function targetPath(input) {
 }
 
 /** The text a file tool will write: whole new content for Write, the
- *  replacement strings for Edit/MultiEdit/NotebookEdit. */
+ *  replacement strings for Edit/NotebookEdit (and an `edits` list, if a
+ *  client still sends one). */
 export function newText(input) {
   const t = input.tool_input || {};
   if (typeof t.content === "string") return t.content;
@@ -201,7 +203,7 @@ export function shellCommands(command, flavor = "bash", vars = null) {
   let words = [];
   let word = null;
   let psAssign = null;
-  let heredocs = [];
+  const heredocs = [];
 
   const key = (name) => (ps ? name.toLowerCase() : name);
   const lookup = (name) => vars[key(name)];
@@ -485,3 +487,268 @@ export function realPath(p) {
 }
 
 export { existsSync, readdirSync };
+
+// --- What a shell command may write --------------------------------------------
+//
+// Shared by the hooks that guard paths against writes (protect-generated,
+// protect-evals-on-fix, tool-risk-tier). The reader list is an allowlist:
+// every program not on it counts as a writer, so a new alias or tool (sc, ac,
+// ni, perl -i, python -c) is a writer by default. Words are judged as the
+// filesystem will see them: braces expanded, globs matched against the files
+// that exist (as Bash and PowerShell do), case and Windows stream suffixes
+// normalised, symlinks followed. Interpreters run code given as a word or a
+// heredoc (python -c, node -e, python - <<EOF), so their words and heredoc
+// bodies are also searched for path-like text with the caller's `pathlike`.
+// Best effort: a path known only at run time escapes this, which is why each
+// of those hooks also judges the result in PostToolUse.
+
+// Programs that only read, or only move around. Anything else may write.
+const READERS = new Set([
+  "cat", "head", "tail", "less", "more", "grep", "egrep", "fgrep", "rg", "ls",
+  "dir", "tree", "wc", "file", "stat", "diff", "cmp", "echo", "printf", "true",
+  "test", "[", "pwd", "realpath", "readlink", "basename", "dirname",
+  "cd", "pushd", "popd", "chdir",
+  "get-content", "gc", "type", "select-string", "sls", "get-childitem", "gci",
+  "get-item", "gi", "test-path", "resolve-path", "get-location", "set-location",
+  "sl", "push-location", "pop-location", "write-output", "write-host",
+  "measure-object", "select-object", "where-object", "format-list", "out-host",
+  // Talks to GitHub; a path it names is read (--body-file), never written.
+  "gh",
+]);
+const INTERPRETERS = new Set([
+  "python", "python3", "py", "node", "deno", "bun", "ruby", "perl", "php",
+  "sh", "bash", "zsh", "pwsh", "powershell", "uv", "uvx", "npx",
+]);
+const CD = new Set(["cd", "pushd", "chdir", "set-location", "sl", "push-location"]);
+const GIT_READERS = new Set([
+  "diff", "log", "show", "status", "grep", "blame", "ls-files", "rev-parse",
+  "merge-base", "branch", "describe", "shortlog", "cat-file", "ls-tree",
+  // Record or move what is already written; they write no file content.
+  "add", "commit", "push", "fetch",
+]);
+
+function isReader(cmd, extraReaders) {
+  const name = programName(cmd);
+  if (name === "git") {
+    const sub = cmd.words.slice(1).find((w) => !w.text.startsWith("-"));
+    return Boolean(sub) && GIT_READERS.has(sub.text);
+  }
+  if (name === "sed") return !cmd.words.some((w) => /^(-i|--in-place)/.test(w.text));
+  if (name === "find") {
+    return !cmd.words.some((w) => /^-(delete|exec|execdir|ok|fprint)/.test(w.text));
+  }
+  return READERS.has(name) || extraReaders.has(name);
+}
+
+/**
+ * The command line cut into segments at unquoted ; | & and newlines (outside
+ * $( ) and ( )), each with the raw text after every unquoted > in it.
+ * Heredoc bodies and PowerShell here-strings are text, not commands: they
+ * are skipped as commands (shellCommands skips them too) and kept as the
+ * segment's `bodies`, the text its commands read on stdin.
+ */
+function segments(command, ps) {
+  const s = String(command || "");
+  const esc = ps ? "`" : "\\";
+  const out = [];
+  let start = 0;
+  let depth = 0;
+  let quote = null;
+  let redirects = [];
+  let bodies = [];
+  let heredocs = [];
+  const cut = (end) => {
+    out.push({ text: s.slice(start, end), redirects, bodies });
+    redirects = [];
+    bodies = [];
+  };
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (quote) {
+      if (c === esc && quote === '"') i++;
+      else if (c === quote) quote = null;
+      continue;
+    }
+    if (ps && c === "@" && (s[i + 1] === "'" || s[i + 1] === '"') && /^\r?\n/.test(s.slice(i + 2))) {
+      const close = s.indexOf(`\n${s[i + 1]}@`, i + 2);
+      bodies.push(s.slice(i + 2, close < 0 ? s.length : close));
+      i = close < 0 ? s.length : close + 2;
+      continue;
+    }
+    if (!ps && c === "<" && s[i + 1] === "<" && s[i + 2] !== "<") {
+      const m = HEREDOC.exec(s.slice(i));
+      if (m) {
+        heredocs.push({ delim: m[2] ?? m[3] ?? m[4], strip: m[1] === "-" });
+        i += m[0].length - 1;
+        continue;
+      }
+    }
+    if (c === "\n" && heredocs.length) {
+      if (depth === 0) cut(i);
+      let at = i + 1;
+      for (const h of heredocs) at = skipHeredoc(s, at, h.delim, h.strip);
+      heredocs = [];
+      // The bodies belong to the segment that opened them, cut just above.
+      (depth === 0 ? out[out.length - 1].bodies : bodies).push(s.slice(i + 1, at));
+      if (depth === 0) start = at;
+      i = at - 1;
+      continue;
+    }
+    if (c === esc) {
+      i++;
+    } else if (c === "'" || c === '"') {
+      quote = c;
+    } else if (c === "(") {
+      depth++;
+    } else if (c === ")") {
+      depth = Math.max(0, depth - 1);
+    } else if (depth === 0 && (c === ";" || c === "\n" || c === "|" || (c === "&" && s[i + 1] !== ">"))) {
+      cut(i);
+      while (i + 1 < s.length && /[;|&\n]/.test(s[i + 1])) i++;
+      start = i + 1;
+    } else if (depth === 0 && c === ">") {
+      let j = i + 1;
+      while (s[j] === ">" || s[j] === "|") j++;
+      if (s[j] === "&") {
+        i = j;
+        continue; // 2>&1: a descriptor, not a file
+      }
+      while (s[j] === " " || s[j] === "\t") j++;
+      let k = j;
+      let q = null;
+      for (; k < s.length; k++) {
+        const d = s[k];
+        if (q) {
+          if (d === esc && q === '"') k++;
+          else if (d === q) q = null;
+        } else if (d === esc) k++;
+        else if (d === "'" || d === '"') q = d;
+        else if (/[\s;|&<>()]/.test(d)) break;
+      }
+      if (k > j) redirects.push(s.slice(j, k));
+      i = k - 1;
+    }
+  }
+  cut(s.length);
+  return out;
+}
+
+/** Existing paths an absolute glob matches, one component at a time (any case). */
+export function globPaths(abs, limit = 256) {
+  const parts = abs.split(/[\\/]+/);
+  let found = [`${parts[0]}/`];
+  for (const part of parts.slice(1)) {
+    if (!part) continue;
+    const next = [];
+    for (const dir of found) {
+      if (!/[*?[]/.test(part)) {
+        next.push(path.join(dir, part));
+        continue;
+      }
+      let names = [];
+      try {
+        names = readdirSync(dir);
+      } catch {
+        names = [];
+      }
+      const re = globRegExp(part);
+      for (const name of names) if (re.test(name)) next.push(path.join(dir, name));
+    }
+    found = next.slice(0, limit);
+  }
+  return found;
+}
+
+/** Repo-relative paths a shell word may name, as the filesystem resolves it. */
+function wordTargets(text, cwd, pathlike) {
+  const out = [];
+  for (const variant of expandBraces(text)) {
+    const abs = path.resolve(cwd, normalisePath(variant));
+    for (const p of /[*?[]/.test(variant) ? globPaths(abs) : [abs]) {
+      const rel = relPath(p);
+      if (rel) out.push(rel);
+      const real = realPath(p);
+      const realRel = real && relPath(real);
+      if (realRel && realRel !== rel) out.push(realRel);
+    }
+    if (pathlike) for (const m of variant.matchAll(pathlike)) out.push(m[1].replace(/\\/g, "/"));
+  }
+  return out;
+}
+
+/**
+ * Repo-relative paths a Bash or PowerShell command line may write: the words
+ * of every program not known to only read, and every redirect target.
+ * `pathlike` (a global RegExp whose group 1 is a path) finds paths inside
+ * interpreter words, and in the heredoc bodies of a segment that runs an
+ * interpreter (python - <<EOF), never in another command's heredoc. `extraReaders` are program names the
+ * caller treats as readers on top of the shared list.
+ */
+export function shellWriteTargets(command, flavor, { pathlike = null, extraReaders = [] } = {}) {
+  const ps = flavor === "powershell";
+  const readers = new Set(extraReaders);
+  // One table for the whole line, so d=evals in one segment is seen by
+  // echo x > $d/cases/x.yaml in the next.
+  const vars = baseVars(ps);
+  let cwd = PROJECT_DIR;
+  const out = [];
+  for (const seg of segments(command, ps)) {
+    let interpreter = false;
+    for (const cmd of shellCommands(seg.text, flavor, vars)) {
+      const name = programName(cmd);
+      const dir = cmd.words[1];
+      if (CD.has(name) && dir && !dir.dynamic) {
+        cwd = path.resolve(cwd, normalisePath(dir.text));
+        continue;
+      }
+      if (isReader(cmd, readers)) continue;
+      const inside = INTERPRETERS.has(name);
+      interpreter ||= inside;
+      for (const w of cmd.words.slice(1)) out.push(...wordTargets(w.text, cwd, inside ? pathlike : null));
+    }
+    for (const raw of seg.redirects) {
+      const target = shellCommands(raw, flavor, vars)[0]?.words[0];
+      if (target && !target.dynamic) out.push(...wordTargets(target.text, cwd, null));
+    }
+    if (interpreter && pathlike) {
+      for (const body of seg.bodies) {
+        for (const m of body.matchAll(pathlike)) out.push(m[1].replace(/\\/g, "/"));
+      }
+    }
+  }
+  return [...new Set(out)];
+}
+
+/** A path in lower case with forward slashes, for case-insensitive matching. */
+export function lowerPath(p) {
+  return normalisePath(p).replace(/\\/g, "/").toLowerCase();
+}
+
+/** Run git in the project; "" on any failure. */
+export function gitOut(...args) {
+  try {
+    return execFileSync("git", args, {
+      cwd: PROJECT_DIR,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+      timeout: 5000,
+    }).trim();
+  } catch {
+    return "";
+  }
+}
+
+/** The merge-base with main (VERIFY_BASE, origin/main or main), or "". */
+export function mainBase() {
+  return process.env.VERIFY_BASE || gitOut("merge-base", "HEAD", "origin/main") || gitOut("merge-base", "HEAD", "main");
+}
+
+/** Files the branch changes against main, untracked included; null without main. */
+export function branchChanges() {
+  const base = mainBase();
+  if (!base) return null; // No main to compare with: the pr rules check decides.
+  return [
+    ...gitOut("diff", "--name-only", base).split("\n"),
+    ...gitOut("ls-files", "--others", "--exclude-standard").split("\n"),
+  ].filter(Boolean);
+}

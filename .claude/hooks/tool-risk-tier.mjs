@@ -5,10 +5,12 @@
 //     module docstring: "risk tier `read`" and so on.
 //
 // Three ways a file can change, three checks:
-//   PreToolUse  Edit/Write/MultiEdit  checks the file as it will be after the edit.
+//   PreToolUse  Edit/Write            checks the file as it will be after the edit.
 //   PreToolUse  Bash/PowerShell       blocks a command that writes a .py file
-//                                     under tools/src/ (redirect, tee, cp, mv,
-//                                     sed -i, Set-Content, ...): its content
+//                                     under tools/src/, in any case (every
+//                                     program not known to only read, globs
+//                                     and braces too: lib.mjs
+//                                     shellWriteTargets): its content
 //                                     cannot be checked before it runs, so
 //                                     tool files go through Edit or Write.
 //   PostToolUse Bash/PowerShell       re-checks every changed or new .py file
@@ -19,14 +21,24 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { block, PROJECT_DIR, readInput, relPath, resultingContent, targetPath } from "./lib.mjs";
+import {
+  block,
+  lowerPath,
+  PROJECT_DIR,
+  readInput,
+  relPath,
+  resultingContent,
+  shellWriteTargets,
+  targetPath,
+} from "./lib.mjs";
 
 const HOOK = "tool-risk-tier";
 const TIERS = ["read", "write", "irreversible"];
 const TIER_HELP =
   "use `read` for no side effects, `write` for changes we can undo, `irreversible` for anything that reaches people or systems outside ours and cannot be recalled; if unsure, pick the higher tier.";
 
-const isToolFile = (rel) => /^tools\/src\/.+\.py$/.test(rel) && !/\/fixtures\//.test(rel);
+// In any case: TOOLS/src/ is tools/src/ on Windows and macOS.
+const isToolFile = (rel) => /^tools\/src\/.+\.py$/.test(lowerPath(rel)) && !/\/fixtures\//.test(lowerPath(rel));
 
 /** The first risk-tier problem in a tool file, as [why, instead], or null. */
 function problem(rel, text) {
@@ -68,20 +80,15 @@ function problem(rel, text) {
   return null;
 }
 
-// A path under tools/src/ ending in .py, with / or \ separators.
-const TOOL_PY = String.raw`["']?(?:\.[/\\])?tools[/\\]src[/\\][^\s"'|;&<>]*\.py\b`;
-const REDIRECT = new RegExp(String.raw`>{1,2}\s*` + TOOL_PY, "i");
-const WRITER =
-  /^\s*(sudo\s+)?(tee|cp|mv|install|dd|Set-Content|Add-Content|Out-File|Copy-Item|Move-Item|New-Item|Rename-Item)\b|^\s*(sed|perl)\s+(-\w+\s+)*-i/i;
+// A path-like piece inside an interpreter word or heredoc (python -c '...').
+const TOOL_PATHLIKE = /(?:^|[\s'"(=,:;`])(?:\.[\\/])?(tools[\\/]src[\\/][^\s'"(),;`]*\.py)\b/gi;
+// Run code or check it, never write it; their PostToolUse re-check still applies.
+const CHECKERS = ["ruff", "mypy", "pytest"];
 
-/** The first simple command in a shell line that writes a tool file, or null. */
-function shellWrite(cmd) {
-  for (const seg of cmd.split(/&&|\|\||[;|\n]/)) {
-    if (REDIRECT.test(seg) || (WRITER.test(seg) && new RegExp(TOOL_PY, "i").test(seg))) {
-      return seg.trim().slice(0, 120);
-    }
-  }
-  return null;
+/** The tool files a shell line may write, or null. */
+function shellWrite(cmd, flavor) {
+  const hits = shellWriteTargets(cmd, flavor, { pathlike: TOOL_PATHLIKE, extraReaders: CHECKERS }).filter(isToolFile);
+  return hits.length ? hits.slice(0, 3).join(", ") : null;
 }
 
 /** Repo-relative .py files under tools/src/ that differ from HEAD or are new. */
@@ -124,7 +131,7 @@ if (isShell && input.hook_event_name === "PostToolUse") {
 }
 
 if (isShell) {
-  const seg = shellWrite(String(input.tool_input?.command || ""));
+  const seg = shellWrite(String(input.tool_input?.command || ""), tool === "PowerShell" ? "powershell" : "bash");
   if (seg) {
     block(
       HOOK,

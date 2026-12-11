@@ -9,6 +9,10 @@ Stages run in a fixed order and stop at the first failure:
 
     0 preflight  1 format check  2 lint  3 type check  4 unit tests  5 contracts drift
 
+Besides the packages, every run covers the repo-wide code that gates them all:
+scripts/, evals/ and .github/*.py (format, lint, type check) and the agent
+hooks in .claude/hooks (biome lint; their fixtures run with scripts/tests).
+
 PACKAGES is the one dependency graph. verify-fast walks it locally; CI reads it
 through .github/path-filters.json, which is generated from it and checked for
 drift in preflight, so the two can never select different packages.
@@ -24,7 +28,7 @@ import shlex
 import subprocess
 import sys
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 FILTERS = ROOT / ".github" / "path-filters.json"
@@ -66,10 +70,22 @@ GLOBAL_FILES = {
     "uv.lock",
 }
 # The agent hooks and git hooks are judged by scripts/tests, so a change to
-# them runs every package's verify, like a change to scripts/.
-GLOBAL_DIRS = ("scripts/", ".github/workflows/", ".claude/hooks/", ".githooks/")
+# them runs every package's verify, like a change to scripts/. evals/ and the
+# Python under .github/ are linted and type-checked with scripts/ (review
+# 2026-12-10 A-12), so a change to them does the same.
+GLOBAL_DIRS = (
+    "scripts/",
+    ".github/workflows/",
+    ".claude/hooks/",
+    ".githooks/",
+    "evals/",
+)
+GLOBAL_GLOBS = (".github/*.py",)
 
 Command = list[str]
+
+HOOKS_DIR = ".claude/hooks"
+GITHUB_PY = sorted(p.relative_to(ROOT).as_posix() for p in ROOT.glob(".github/*.py"))
 
 # pnpm installs before `run` or `exec` when dependencies look out of date, which
 # rewrites pnpm-lock.yaml and hides the drift. A gate must never change the
@@ -106,8 +122,16 @@ def owner(path: str) -> Package | None:
     return max(matches, key=lambda p: len(p.path), default=None)
 
 
+def is_global(path: str) -> bool:
+    return (
+        path in GLOBAL_FILES
+        or path.startswith(GLOBAL_DIRS)
+        or any(PurePosixPath(path).full_match(g) for g in GLOBAL_GLOBS)
+    )
+
+
 def select(files: list[str]) -> list[Package]:
-    if any(f in GLOBAL_FILES or f.startswith(GLOBAL_DIRS) for f in files):
+    if any(is_global(f) for f in files):
         return list(PACKAGES)
     chosen: set[str] = set()
     pending = [pkg.path for f in files if (pkg := owner(f))]
@@ -132,7 +156,7 @@ def filters() -> dict[str, list[str]]:
     covers contracts/ts/), so contracts also runs for a contracts/ts change:
     one extra job, never a missed one.
     """
-    globs = sorted(GLOBAL_FILES) + [f"{d}**" for d in GLOBAL_DIRS]
+    globs = sorted(GLOBAL_FILES) + [f"{d}**" for d in GLOBAL_DIRS] + list(GLOBAL_GLOBS)
     out = {}
     for pkg in PACKAGES:
         sources = {q.path for q in PACKAGES if pkg in select([f"{q.path}/x"])}
@@ -163,7 +187,10 @@ def stages(pkgs: list[Package]) -> list[tuple[str, list[Command]]]:
     py = [p for p in pkgs if p.kind == "py"]
     ts = [p for p in pkgs if p.kind == "ts"]
     py_dirs = [f"{p.path}/{d}" for p in py for d in ("src", "tests")]
-    py_dirs += ["scripts"] if py else []
+    # Repo-wide Python: scripts/, evals/ and .github/*.py (review A-12). The
+    # .github files are found at run time, since a rendered project has none
+    # of the template-only ones.
+    py_dirs += ["scripts", "evals", *GITHUB_PY] if py else []
     ts_dirs = [p.path for p in ts]
 
     def per_ts(script: str) -> list[Command]:
@@ -174,6 +201,9 @@ def stages(pkgs: list[Package]) -> list[tuple[str, list[Command]]]:
 
     # The generator spans both packages: the models and exporter in contracts/,
     # the json2ts script and its pinned dependency in contracts/ts/.
+    # The agent hooks belong to no package and gate every one, so they are
+    # linted whenever anything is verified (review A-7); their fixtures run
+    # in preflight with scripts/tests (test_hook_suite.py).
     contracts_selected = any(
         BY_PATH[path] in pkgs for path in ("contracts", "contracts/ts")
     )
@@ -218,7 +248,8 @@ def stages(pkgs: list[Package]) -> list[tuple[str, list[Command]]]:
         (
             "lint",
             when(py, ["ruff", "check", *py_dirs])
-            + when(ts, [*PNPM, "exec", "biome", "lint", *ts_dirs]),
+            + when(ts, [*PNPM, "exec", "biome", "lint", *ts_dirs])
+            + when(pkgs, [*PNPM, "exec", "biome", "lint", HOOKS_DIR]),
         ),
         ("type check", when(py, ["mypy", *py_dirs]) + per_ts("typecheck")),
         (
