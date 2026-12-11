@@ -174,7 +174,8 @@ function matchParen(s, open, ps) {
   return s.length;
 }
 
-function baseVars(ps) {
+/** The variables a fresh shell starts with (HOME and friends). */
+export function baseVars(ps) {
   const home = os.homedir();
   if (ps) {
     const vars = { home, pwd: process.cwd() };

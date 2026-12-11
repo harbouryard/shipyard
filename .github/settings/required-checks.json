@@ -1,0 +1,3 @@
+{
+  "contexts": ["verify", "evals", "secret scan", "template self-test", "pr rules"]
+}

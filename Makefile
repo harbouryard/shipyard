@@ -10,7 +10,7 @@
 # "devEngines.runtime".
 
 .DEFAULT_GOAL := help
-.PHONY: help setup verify verify-fast test contracts evals filters secrets
+.PHONY: help setup verify verify-fast test contracts evals filters secrets pr-rules
 
 help:
 	@echo "make setup        install locked Python and TypeScript dependencies, and the"
@@ -28,6 +28,9 @@ help:
 	@echo "                  (pinned gitleaks); RANGE=a..b scans that range, as CI does"
 	@echo "make filters      regenerate .github/path-filters.json (CI path filters)"
 	@echo "                  from the package graph in scripts/verify.py"
+	@echo "make pr-rules     what this branch changes at once, against main: evals with"
+	@echo "                  judged code, .claude settings, hooks, accepted ADRs"
+	@echo "                  (the CI pr rules check, without labels; BASE=ref sets the base)"
 
 setup:
 	uv sync --locked --all-packages
@@ -55,3 +58,6 @@ secrets:
 
 filters:
 	uv run --locked python scripts/verify.py --write-filters
+
+pr-rules:
+	uv run --locked python scripts/pr_rules.py --local$(if $(BASE), --base $(BASE))

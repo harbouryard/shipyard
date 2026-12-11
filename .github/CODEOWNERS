@@ -29,3 +29,4 @@
 /ops/                 @harbouryard/platform
 /lessons/             @harbouryard/service-owners
 /.claude/             @harbouryard/platform
+/.github/platform-owners @harbouryard/platform
