@@ -21,7 +21,8 @@ from typing import Any
 
 import pytest
 import shipyard_agent_api
-from shipyard_agent_api.reference.journal import Journal
+from shipyard_agent_api.platform.auth import Principal
+from shipyard_agent_api.reference.journal import ConfirmationIssued, Decided, Journal
 from shipyard_agent_api.reference.model_client import ScriptedModel
 from shipyard_agent_api.reference.telemetry import setup_tracing, traceparent_of
 from shipyard_agent_api.reference.workflow import ToolEnv, Workflow
@@ -108,9 +109,15 @@ def test_reference_run_stays_on_this_machine(
     assert workflow().advance("run_net") == "suspended"
     request = journal.pending_request("run_net")
     assert request is not None
-    journal.record_decision(
-        "run_net", ApprovalDecision(request_id=request.id, approved=True)
-    )
+    # Approve as a named reviewer; send_notice is irreversible, so the approval
+    # is confirmed with the token the journal issues, as through the API.
+    approver = Principal("test-approver")
+    decision = ApprovalDecision(request_id=request.id, approved=True)
+    result = journal.record_decision("run_net", decision, approver)
+    if isinstance(result, ConfirmationIssued):
+        confirm = decision.model_copy(update={"confirmation_token": result.token})
+        result = journal.record_decision("run_net", confirm, approver)
+    assert isinstance(result, Decided)
     assert workflow().advance("run_net") == "finished"
 
     assert [n["recipients"] for n in read_outbox(outbox)] == [["ops@example.test"]]
