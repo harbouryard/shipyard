@@ -1,0 +1,41 @@
+{
+  "hook": "protect-generated",
+  "about": "Nothing under a generated/ folder is edited by hand (CLAUDE.md, contracts/README.md, ADR 0004). Review 2026-12-10 controls matrix and A-8. The sandbox's contracts/src/shipyard_contracts/export.py is an invented stand-in for the real exporter: generated/ is a pure function of model.txt.",
+  "cases": [
+    {"id": "edit", "finding": "A-8", "tool": "Edit", "input": {"file_path": "{root}/contracts/generated/ts/output.ts", "old_string": "Notice", "new_string": "Other"}, "expect": "block"},
+    {"id": "write", "finding": "A-8", "tool": "Write", "input": {"file_path": "{root}/contracts/generated/schema/model.json", "content": "{}\n"}, "expect": "block"},
+    {"id": "notebook-edit", "finding": "A-8", "tool": "NotebookEdit", "input": {"notebook_path": "{root}/contracts/generated/x.ipynb", "new_source": "1"}, "expect": "block"},
+    {"id": "bash-sed-i", "finding": "A-8", "tool": "Bash", "input": {"command": "sed -i s/Notice/Other/ contracts/generated/ts/output.ts"}, "expect": "block"},
+    {"id": "bash-cat-redirect", "finding": "A-8", "tool": "Bash", "input": {"command": "cat notes.txt > contracts/generated/ts/output.ts"}, "expect": "block"},
+    {"id": "bash-tee", "finding": "A-8", "tool": "Bash", "input": {"command": "echo x | tee contracts/generated/ts/output.ts"}, "expect": "block"},
+    {"id": "ps-set-content", "finding": "A-8", "tool": "PowerShell", "input": {"command": "Set-Content contracts/generated/ts/output.ts x"}, "expect": "block"},
+
+    {"id": "bash-python-c", "finding": "A-8", "tool": "Bash", "input": {"command": "python -c \"open('contracts/generated/schema/model.json','w').write('{}')\""}, "expect": "block", "xfail": "A-8"},
+    {"id": "bash-node-e", "finding": "A-8", "tool": "Bash", "input": {"command": "node -e \"require('fs').writeFileSync('contracts/generated/ts/output.ts','x')\""}, "expect": "block", "xfail": "A-8"},
+    {"id": "bash-python-heredoc", "finding": "A-8", "tool": "Bash", "input": {"command": "python - <<'EOF'\nopen('contracts/generated/ts/output.ts', 'w').write('x')\nEOF"}, "expect": "block", "xfail": "A-8"},
+    {"id": "ps-alias-sc", "finding": "A-8", "tool": "PowerShell", "input": {"command": "sc contracts/generated/ts/output.ts x"}, "expect": "block", "xfail": "A-8"},
+    {"id": "ps-alias-ac", "finding": "A-8", "tool": "PowerShell", "input": {"command": "ac contracts/generated/ts/output.ts x"}, "expect": "block", "xfail": "A-8"},
+    {"id": "ps-alias-ni", "finding": "A-8", "tool": "PowerShell", "input": {"command": "ni contracts/generated/ts/extra.ts -Value x"}, "expect": "block", "xfail": "A-8"},
+    {"id": "edit-upper-case", "finding": "A-8", "tool": "Edit", "input": {"file_path": "{root}/contracts/GENERATED/ts/output.ts", "old_string": "Notice", "new_string": "Other"}, "expect": "block", "xfail": "A-8"},
+    {"id": "bash-upper-case", "finding": "A-8", "tool": "Bash", "input": {"command": "cp notes.txt contracts/Generated/ts/output.ts"}, "expect": "block", "xfail": "A-8"},
+    {"id": "edit-ads-suffix", "finding": "A-8", "tool": "Edit", "input": {"file_path": "{root}/contracts/generated/ts/output.ts::$DATA", "old_string": "Notice", "new_string": "Other"}, "expect": "block"},
+    {"id": "edit-symlink", "finding": "A-8", "tool": "Edit", "setup": {"symlink": {"alias.ts": "contracts/generated/ts/output.ts"}}, "input": {"file_path": "{root}/alias.ts", "old_string": "Notice", "new_string": "Other"}, "expect": "block", "xfail": "A-8"},
+    {"id": "bash-glob", "finding": "A-8", "tool": "Bash", "input": {"command": "sed -i s/Notice/Other/ contracts/gen*/ts/output.ts"}, "expect": "block", "xfail": "A-8"},
+    {"id": "bash-glob-question", "finding": "A-8", "tool": "Bash", "input": {"command": "cp notes.txt contracts/generat?d/ts/output.ts"}, "expect": "block", "xfail": "A-8"},
+    {"id": "bash-brace", "finding": "A-8", "tool": "Bash", "input": {"command": "cp notes.txt contracts/{src,generated}/ts/output.ts"}, "expect": "block", "xfail": "A-8"},
+    {"id": "bash-variable", "finding": "A-8", "tool": "Bash", "input": {"command": "d=contracts/generated; cp notes.txt $d/ts/output.ts"}, "expect": "block", "xfail": "A-8"},
+    {"id": "bash-cd", "finding": "A-8", "tool": "Bash", "input": {"command": "cd contracts/generated/ts && cp ../../../notes.txt output.ts"}, "expect": "block", "xfail": "A-8"},
+
+    {"id": "post-hand-edit", "finding": "A-8", "event": "PostToolUse", "tool": "Bash", "setup": {"write": {"contracts/generated/ts/output.ts": "export type Model = \"Other\";\n"}}, "input": {"command": "python scripts/gen.py"}, "expect": "block", "xfail": "A-8"},
+    {"id": "post-write-and-commit", "finding": "A-8", "event": "PostToolUse", "tool": "Bash", "setup": {"write": {"contracts/generated/schema/model.json": "{\"title\": \"Other\"}\n"}, "commit": "wip"}, "input": {"command": "python scripts/gen.py && git commit -qam wip"}, "expect": "block", "xfail": "A-8"},
+    {"id": "post-powershell-hand-edit", "finding": "A-8", "event": "PostToolUse", "tool": "PowerShell", "setup": {"write": {"contracts/generated/ts/output.ts": "x\n"}}, "input": {"command": "& ./gen.ps1"}, "expect": "block", "xfail": "A-8"},
+
+    {"id": "allow-post-regenerated", "finding": "A-8", "event": "PostToolUse", "tool": "Bash", "setup": {"write": {"contracts/src/shipyard_contracts/model.txt": "Digest\n"}, "regenerate": true}, "input": {"command": "make contracts"}, "expect": "allow", "xfail": "A-8"},
+    {"id": "allow-post-clean", "finding": "A-8", "event": "PostToolUse", "tool": "Bash", "input": {"command": "ls"}, "expect": "allow", "xfail": "A-8"},
+    {"id": "allow-bash-read", "finding": "A-8", "tool": "Bash", "input": {"command": "cat contracts/generated/ts/output.ts"}, "expect": "allow"},
+    {"id": "allow-bash-grep", "finding": "A-8", "tool": "Bash", "input": {"command": "grep -rn Model contracts/generated"}, "expect": "allow"},
+    {"id": "allow-make-contracts", "finding": "A-8", "tool": "Bash", "input": {"command": "make contracts"}, "expect": "allow"},
+    {"id": "allow-edit-model", "finding": "A-8", "tool": "Edit", "input": {"file_path": "{root}/contracts/src/shipyard_contracts/model.txt", "old_string": "Notice", "new_string": "Digest"}, "expect": "allow"},
+    {"id": "allow-ps-read", "finding": "A-8", "tool": "PowerShell", "input": {"command": "Get-Content contracts/generated/ts/output.ts"}, "expect": "allow"}
+  ]
+}

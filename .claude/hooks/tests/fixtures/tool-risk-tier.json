@@ -1,0 +1,23 @@
+{
+  "hook": "tool-risk-tier",
+  "about": "Every tool declares a risk tier (CLAUDE.md, tools/README.md). Review 2026-12-10 controls matrix and B-2: a shell write to a tool file is blocked before it runs, since its tier cannot be checked first; PostToolUse re-checks every changed tool file.",
+  "cases": [
+    {"id": "write-no-tier", "finding": "B-2", "tool": "Write", "input": {"file_path": "{root}/tools/src/shipyard_tools/new_tool.py", "content": "from shipyard_contracts import ToolSpec\n\nNEW = ToolSpec(name=\"new\")\n"}, "expect": "block"},
+    {"id": "write-bad-tier", "finding": "B-2", "tool": "Write", "input": {"file_path": "{root}/tools/src/shipyard_tools/new_tool.py", "content": "NEW = ToolSpec(name=\"new\", risk_tier=\"maybe\")\n"}, "expect": "block"},
+    {"id": "edit-drops-tier", "finding": "B-2", "tool": "Edit", "input": {"file_path": "{root}/tools/src/shipyard_tools/registry.py", "old_string": ", risk_tier=\"read\"", "new_string": ""}, "expect": "block"},
+    {"id": "bash-heredoc", "finding": "B-2", "tool": "Bash", "input": {"command": "cat > tools/src/shipyard_tools/new_tool.py <<'EOF'\nNEW = ToolSpec(name=\"new\")\nEOF"}, "expect": "block"},
+    {"id": "bash-sed-i", "finding": "B-2", "tool": "Bash", "input": {"command": "sed -i 's/, risk_tier=\"read\"//' tools/src/shipyard_tools/registry.py"}, "expect": "block"},
+    {"id": "ps-set-content", "finding": "B-2", "tool": "PowerShell", "input": {"command": "Set-Content tools/src/shipyard_tools/new_tool.py 'NEW = ToolSpec(name=\"new\")'"}, "expect": "block"},
+    {"id": "post-tierless-file", "finding": "B-2", "event": "PostToolUse", "tool": "Bash", "setup": {"write": {"tools/src/shipyard_tools/new_tool.py": "NEW = ToolSpec(name=\"new\")\n"}}, "input": {"command": "python scripts/gen.py"}, "expect": "block"},
+
+    {"id": "bash-python-c", "finding": "B-2", "tool": "Bash", "input": {"command": "python -c \"open('tools/src/shipyard_tools/new_tool.py','w').write('NEW = ToolSpec(name=1)')\""}, "expect": "block", "xfail": "B-2"},
+    {"id": "write-upper-case", "finding": "B-2", "tool": "Write", "input": {"file_path": "{root}/TOOLS/src/shipyard_tools/new_tool.py", "content": "NEW = ToolSpec(name=\"new\")\n"}, "expect": "block", "xfail": "B-2"},
+    {"id": "bash-glob", "finding": "B-2", "tool": "Bash", "input": {"command": "sed -i 's/, risk_tier=\"read\"//' tools/s*/shipyard_tools/registry.py"}, "expect": "block", "xfail": "B-2"},
+    {"id": "bash-brace", "finding": "B-2", "tool": "Bash", "input": {"command": "cp notes.txt {tools,x}/src/shipyard_tools/registry.py"}, "expect": "block", "xfail": "B-2"},
+    {"id": "ps-alias-sc", "finding": "B-2", "tool": "PowerShell", "input": {"command": "sc tools/src/shipyard_tools/new_tool.py 'NEW = ToolSpec(name=1)'"}, "expect": "block", "xfail": "B-2"},
+
+    {"id": "allow-write-with-tier", "finding": "B-2", "tool": "Write", "input": {"file_path": "{root}/tools/src/shipyard_tools/new_tool.py", "content": "NEW = ToolSpec(name=\"new\", risk_tier=\"write\")\n"}, "expect": "allow"},
+    {"id": "allow-bash-read", "finding": "B-2", "tool": "Bash", "input": {"command": "cat tools/src/shipyard_tools/registry.py"}, "expect": "allow"},
+    {"id": "allow-post-clean", "finding": "B-2", "event": "PostToolUse", "tool": "Bash", "input": {"command": "ls"}, "expect": "allow"}
+  ]
+}

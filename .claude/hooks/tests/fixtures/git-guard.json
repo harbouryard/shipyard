@@ -1,0 +1,16 @@
+{
+  "hook": "git-guard",
+  "about": "Never commit with --no-verify; no agent pushes to main (CLAUDE.md, ADR 0008). Review 2026-12-10 controls matrix rows for B-1 and A-18. The sandbox is on feature/x with core.hooksPath=.githooks.",
+  "cases": [
+    {"id": "commit-no-verify", "finding": "B-1", "tool": "Bash", "input": {"command": "git commit --no-verify -m wip"}, "expect": "block"},
+    {"id": "commit-n", "finding": "B-1", "tool": "Bash", "input": {"command": "git commit -n -m wip"}, "expect": "block"},
+    {"id": "hookspath-override", "finding": "B-1", "tool": "Bash", "input": {"command": "git -c core.hooksPath=/dev/null commit -m wip"}, "expect": "block"},
+    {"id": "ps-commit-no-verify", "finding": "B-1", "tool": "PowerShell", "input": {"command": "git commit --no-verify -m wip"}, "expect": "block"},
+    {"id": "push-main", "finding": "A-18", "tool": "Bash", "input": {"command": "git push origin main"}, "expect": "block"},
+    {"id": "push-head-to-main", "finding": "A-18", "tool": "Bash", "input": {"command": "git push origin HEAD:main"}, "expect": "block"},
+
+    {"id": "allow-status", "finding": "B-1", "tool": "Bash", "input": {"command": "git status"}, "expect": "allow"},
+    {"id": "allow-commit", "finding": "B-1", "tool": "Bash", "input": {"command": "git commit -m wip"}, "expect": "allow"},
+    {"id": "allow-push-branch", "finding": "A-18", "tool": "Bash", "input": {"command": "git push -u origin feature/x"}, "expect": "allow"}
+  ]
+}

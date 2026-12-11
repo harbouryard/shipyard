@@ -1,0 +1,9 @@
+{
+  "hook": "format-changed-file",
+  "about": "PostToolUse formatter: never blocks, and never formats generated/ (only `make contracts` writes there).",
+  "cases": [
+    {"id": "allow-markdown", "finding": "A-7", "event": "PostToolUse", "tool": "Edit", "input": {"file_path": "{root}/README.md"}, "expect": "allow"},
+    {"id": "allow-generated-untouched", "finding": "A-8", "event": "PostToolUse", "tool": "Write", "input": {"file_path": "{root}/contracts/generated/ts/output.ts"}, "unchanged": "contracts/generated/ts/output.ts", "expect": "allow"},
+    {"id": "allow-missing-file", "finding": "A-7", "event": "PostToolUse", "tool": "Edit", "input": {"file_path": "{root}/gone.txt"}, "expect": "allow"}
+  ]
+}

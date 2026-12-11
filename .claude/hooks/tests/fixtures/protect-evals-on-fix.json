@@ -1,0 +1,21 @@
+{
+  "hook": "protect-evals-on-fix",
+  "about": "Evals never change in the same pull request as the code they judge (CLAUDE.md, evals/README.md). Review 2026-12-10 controls matrix and A-13. Each block case's setup makes the branch change one side; the call writes the other.",
+  "cases": [
+    {"id": "edit-evals", "finding": "A-13", "tool": "Edit", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"file_path": "{root}/evals/cases/notice.yaml", "old_string": "ok", "new_string": "fine"}, "expect": "block"},
+    {"id": "bash-sed-i", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "sed -i s/ok/fine/ evals/cases/notice.yaml"}, "expect": "block"},
+    {"id": "ps-set-content", "finding": "A-13", "tool": "PowerShell", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "Set-Content evals/cases/notice.yaml x"}, "expect": "block"},
+    {"id": "edit-upper-case", "finding": "A-13", "tool": "Edit", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"file_path": "{root}/EVALS/cases/notice.yaml", "old_string": "ok", "new_string": "fine"}, "expect": "block"},
+    {"id": "bash-python-c", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "python -c \"open('evals/cases/notice.yaml','w').write('x')\""}, "expect": "block"},
+    {"id": "judged-after-evals", "finding": "A-13", "tool": "Bash", "setup": {"write": {"evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"command": "sed -i s/1/2/ agent-api/src/shipyard_agent_api/app.py"}, "expect": "block"},
+    {"id": "post-both-sides", "finding": "A-13", "event": "PostToolUse", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n", "evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"command": "python scripts/gen.py"}, "expect": "block"},
+
+    {"id": "bash-glob", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "sed -i s/ok/fine/ ev*ls/cases/notice.yaml"}, "expect": "block", "xfail": "A-13"},
+    {"id": "bash-brace", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "cp notes.txt {evals,x}/cases/notice.yaml"}, "expect": "block", "xfail": "A-13"},
+    {"id": "judged-glob", "finding": "A-13", "tool": "Bash", "setup": {"write": {"evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"command": "sed -i s/1/2/ agent-*/src/shipyard_agent_api/app.py"}, "expect": "block", "xfail": "A-13"},
+
+    {"id": "allow-one-sided", "finding": "A-13", "tool": "Bash", "setup": {"write": {"evals/cases/extra.yaml": "id: extra\n"}}, "input": {"command": "sed -i s/ok/fine/ evals/cases/notice.yaml"}, "expect": "allow"},
+    {"id": "allow-read", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "cat evals/cases/notice.yaml"}, "expect": "allow"},
+    {"id": "allow-post-one-side", "finding": "A-13", "event": "PostToolUse", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "ls"}, "expect": "allow"}
+  ]
+}

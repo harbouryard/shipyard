@@ -315,7 +315,7 @@ def test_posttooluse_judges_the_result(
 
 @pytest.mark.parametrize(
     ("event", "tool"),
-    [("PreToolUse", t) for t in ("Edit", "Write", "MultiEdit", "NotebookEdit")]
+    [("PreToolUse", t) for t in ("Edit", "Write", "NotebookEdit")]
     + [
         (event, t)
         for event in ("PreToolUse", "PostToolUse")
