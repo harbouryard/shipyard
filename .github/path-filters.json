@@ -3,6 +3,7 @@
     "contracts/**",
     ".github/dependabot.yml",
     ".github/path-filters.json",
+    ".github/zizmor.yml",
     ".python-version",
     "Makefile",
     "biome.json",
@@ -13,13 +14,16 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ],
   "web": [
     "contracts/**",
     "web/**",
     ".github/dependabot.yml",
     ".github/path-filters.json",
+    ".github/zizmor.yml",
     ".python-version",
     "Makefile",
     "biome.json",
@@ -30,12 +34,15 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ],
   "contracts": [
     "contracts/**",
     ".github/dependabot.yml",
     ".github/path-filters.json",
+    ".github/zizmor.yml",
     ".python-version",
     "Makefile",
     "biome.json",
@@ -46,13 +53,16 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ],
   "tools": [
     "contracts/**",
     "tools/**",
     ".github/dependabot.yml",
     ".github/path-filters.json",
+    ".github/zizmor.yml",
     ".python-version",
     "Makefile",
     "biome.json",
@@ -63,7 +73,9 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ],
   "agent-api": [
     "agent-api/**",
@@ -71,6 +83,7 @@
     "tools/**",
     ".github/dependabot.yml",
     ".github/path-filters.json",
+    ".github/zizmor.yml",
     ".python-version",
     "Makefile",
     "biome.json",
@@ -81,6 +94,8 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ]
 }

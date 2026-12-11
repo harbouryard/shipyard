@@ -42,8 +42,6 @@ LOCAL = "a" * 40
 REMOTE = "b" * 40
 BASE = "c" * 40
 
-xfail = pytest.mark.xfail(strict=True, raises=AssertionError)
-
 
 def load_script() -> ModuleType:
     spec = importlib.util.spec_from_file_location("shipyard_secrets", SCRIPT)
@@ -93,7 +91,6 @@ def pre_push(
     return code, scans
 
 
-@xfail
 def test_push_to_default_branch_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     code, scans = pre_push(
         [f"refs/heads/feature/x {LOCAL} refs/heads/main {REMOTE}"], monkeypatch
@@ -102,14 +99,12 @@ def test_push_to_default_branch_refused(monkeypatch: pytest.MonkeyPatch) -> None
     assert scans == []
 
 
-@xfail
 def test_delete_default_branch_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     code, scans = pre_push([f"(delete) {ZERO} refs/heads/main {REMOTE}"], monkeypatch)
     assert code == 1
     assert scans == []
 
 
-@xfail
 def test_default_branch_among_others_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     code, scans = pre_push(
         [
@@ -122,21 +117,18 @@ def test_default_branch_among_others_refused(monkeypatch: pytest.MonkeyPatch) ->
     assert scans == []
 
 
-@xfail
 def test_default_branch_read_from_remote_head(monkeypatch: pytest.MonkeyPatch) -> None:
     lines = [f"refs/heads/feature/x {LOCAL} refs/heads/trunk {REMOTE}"]
     code, scans = pre_push(lines, monkeypatch, default="origin/trunk")
     assert (code, scans) == (1, [])
 
 
-@xfail
 def test_default_branch_falls_back_to_main(monkeypatch: pytest.MonkeyPatch) -> None:
     lines = [f"refs/heads/feature/x {LOCAL} refs/heads/main {REMOTE}"]
     code, scans = pre_push(lines, monkeypatch, default=None)
     assert (code, scans) == (1, [])
 
 
-@xfail
 def test_new_branch_scans_from_merge_base(monkeypatch: pytest.MonkeyPatch) -> None:
     code, scans = pre_push(
         [f"refs/heads/feature/x {LOCAL} refs/heads/feature/x {ZERO}"], monkeypatch
@@ -145,7 +137,6 @@ def test_new_branch_scans_from_merge_base(monkeypatch: pytest.MonkeyPatch) -> No
     assert scans == [[f"--log-opts={BASE}..{LOCAL}"]]
 
 
-@xfail
 def test_update_scans_new_commits(monkeypatch: pytest.MonkeyPatch) -> None:
     code, scans = pre_push(
         [f"refs/heads/feature/x {LOCAL} refs/heads/feature/x {REMOTE}"], monkeypatch
@@ -154,13 +145,11 @@ def test_update_scans_new_commits(monkeypatch: pytest.MonkeyPatch) -> None:
     assert scans == [[f"--log-opts={REMOTE}..{LOCAL}"]]
 
 
-@xfail
 def test_branch_deletion_not_scanned(monkeypatch: pytest.MonkeyPatch) -> None:
     code, scans = pre_push([f"(delete) {ZERO} refs/heads/old {REMOTE}"], monkeypatch)
     assert (code, scans) == (0, [])
 
 
-@xfail
 def test_finding_fails_push(monkeypatch: pytest.MonkeyPatch) -> None:
     code, scans = pre_push(
         [f"refs/heads/feature/x {LOCAL} refs/heads/feature/x {REMOTE}"],
@@ -171,7 +160,6 @@ def test_finding_fails_push(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(scans) == 1
 
 
-@xfail
 def test_pre_push_hook_installed() -> None:
     assert HOOK.is_file(), ".githooks/pre-push does not exist"
     text = HOOK.read_text(encoding="utf-8")

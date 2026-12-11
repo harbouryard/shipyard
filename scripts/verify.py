@@ -54,6 +54,7 @@ BY_PATH = {p.path: p for p in PACKAGES}
 GLOBAL_FILES = {
     ".github/dependabot.yml",
     ".github/path-filters.json",
+    ".github/zizmor.yml",
     ".python-version",
     "Makefile",
     "biome.json",
@@ -64,7 +65,9 @@ GLOBAL_FILES = {
     "tsconfig.base.json",
     "uv.lock",
 }
-GLOBAL_DIRS = ("scripts/", ".github/workflows/")
+# The agent hooks and git hooks are judged by scripts/tests, so a change to
+# them runs every package's verify, like a change to scripts/.
+GLOBAL_DIRS = ("scripts/", ".github/workflows/", ".claude/hooks/", ".githooks/")
 
 Command = list[str]
 
@@ -187,7 +190,21 @@ def stages(pkgs: list[Package]) -> list[tuple[str, list[Command]]]:
             + when(pkgs, [sys.executable, "scripts/verify.py", "--check-filters"])
             # CI supply-chain settings (pinned actions, credentials, timeouts,
             # uv version, Dependabot) are repo-wide, so every package checks them.
-            + when(pkgs, ["pytest", "-q", "scripts/tests"]),
+            + when(pkgs, ["pytest", "-q", "scripts/tests"])
+            # Fails on any action not pinned to a commit SHA (review F-1) and on
+            # checkouts that keep the job token on disk (F-6).
+            + when(
+                pkgs,
+                [
+                    "zizmor",
+                    "--offline",
+                    "--no-progress",
+                    "--config",
+                    ".github/zizmor.yml",
+                    ".github/workflows",
+                    ".github/dependabot.yml",
+                ],
+            ),
         ),
         (
             "format check",
