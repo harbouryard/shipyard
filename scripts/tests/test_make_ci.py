@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -63,27 +64,43 @@ EXCLUSIVE_CLAIMS = (
     r"CI calls `make verify`, nothing else",
 )
 
-A11 = "A-11: no `make ci`; CI and the docs still treat `make verify` as the gate"
-
-
-def xfail(reason: str) -> pytest.MarkDecorator:
-    return pytest.mark.xfail(strict=True, raises=AssertionError, reason=reason)
-
-
 # --- what `make ci` runs ----------------------------------------------------------
 
 CHECK_COMMAND = re.compile(r"scripts/(verify|secrets|pr_rules)\.py|pytest\s+evals")
+
+# Variables an outer make hands down. CI runs this file inside
+# `make ci CHECK=verify PACKAGE=<pkg>`, and make passes those assignments to
+# every child make through MAKEFLAGS (and exports them), so the nested
+# `make -n ci` below would run only the outer job's part. Judge `make ci` as a
+# contributor runs it, from a clean shell.
+OUTER_MAKE_VARS = frozenset(
+    {
+        "MAKEFLAGS",
+        "MFLAGS",
+        "MAKELEVEL",
+        "MAKEOVERRIDES",
+        "CHECK",
+        "PACKAGE",
+        "RANGE",
+        "BASE",
+        "PR_HEAD",
+        "LABEL_EVENTS",
+        "PUSHED_AT",
+    }
+)
 
 
 def dry_run(*assignments: str) -> tuple[int, list[str]]:
     """(exit status, the check commands `make -n ci` would run, in order)."""
     make = shutil.which("make")
     assert make, "make is not on PATH; `make ci` cannot be judged"
+    env = {k: v for k, v in os.environ.items() if k.upper() not in OUTER_MAKE_VARS}
     done = subprocess.run(
         [make, "--no-print-directory", "-n", "ci", *assignments],
         cwd=ROOT,
         capture_output=True,
         text=True,
+        env=env,
     )
     lines = [line.strip() for line in done.stdout.splitlines()]
     return done.returncode, [line for line in lines if CHECK_COMMAND.search(line)]
@@ -97,7 +114,6 @@ def kind(command: str) -> str:
     )
 
 
-@xfail(A11)
 def test_make_ci_runs_every_required_check_in_order() -> None:
     code, commands = dry_run()
     assert code == 0, "`make -n ci` failed"
@@ -110,7 +126,6 @@ def test_make_ci_runs_every_required_check_in_order() -> None:
     assert "--local" in pr_rules, pr_rules
 
 
-@xfail(A11)
 def test_make_ci_one_verify_package() -> None:
     code, commands = dry_run("CHECK=verify", "PACKAGE=web")
     assert code == 0
@@ -118,7 +133,6 @@ def test_make_ci_one_verify_package() -> None:
     assert "--package web" in commands[0], commands
 
 
-@xfail(A11)
 def test_make_ci_secrets_range() -> None:
     code, commands = dry_run("CHECK=secrets", "RANGE=a1..b2")
     assert code == 0
@@ -126,7 +140,6 @@ def test_make_ci_secrets_range() -> None:
     assert "--range a1..b2" in commands[0], commands
 
 
-@xfail(A11)
 def test_make_ci_pr_rules_as_ci_runs_it() -> None:
     code, commands = dry_run(
         "CHECK=pr-rules",
@@ -148,7 +161,6 @@ def test_make_ci_pr_rules_as_ci_runs_it() -> None:
     assert "--local" not in command, command
 
 
-@xfail(A11)
 def test_make_ci_rejects_an_unknown_check() -> None:
     code, _ = dry_run()
     assert code == 0, "`make -n ci` failed"
@@ -215,7 +227,6 @@ def all_jobs() -> list[tuple[Path, str, dict[str, Any]]]:
     return out
 
 
-@xfail(A11)
 def test_workflows_start_checks_only_through_make_ci() -> None:
     template_only = template_only_workflows()
     offenders = []
@@ -255,7 +266,6 @@ def load_verify() -> ModuleType:
     return module
 
 
-@xfail(A11)
 def test_every_required_check_runs_its_make_ci_part() -> None:
     contexts = json.loads(REQUIRED_CHECKS.read_text(encoding="utf-8"))["contexts"]
     jobs = all_jobs()
@@ -321,7 +331,6 @@ def doc_paths() -> list[str]:
     return out + ["Makefile"]
 
 
-@xfail(A11)
 @pytest.mark.parametrize("doc", doc_paths())
 def test_docs_name_make_ci_as_the_ci_gate(doc: str) -> None:
     text = (ROOT / doc).read_text(encoding="utf-8")

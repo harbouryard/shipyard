@@ -1,9 +1,15 @@
 # Copier template definition (ADR 0006). Create a project with
 #
-#     uvx copier copy --vcs-ref v0.1.0 gh:harbouryard/shipyard my-project
+#     uvx copier copy --trust --vcs-ref vX.Y.Z gh:harbouryard/shipyard my-project
 #
-# and later pull template changes into it with `uvx copier update`. Read
-# CHANGELOG.md first: it says what each release changes and what to run after.
+# then `cd my-project && make setup && make ci`, with no other step. Pull
+# template changes in later with `uvx copier update --trust`. Read CHANGELOG.md
+# first: it says what each release changes and what to run after.
+#
+# --trust lets Copier run _tasks below. There is one: on the first copy only,
+# `git init` on main, because `make setup` installs git hooks and `make ci`
+# compares with main (review 2026-12-10: E-4). Without --trust Copier refuses
+# to copy rather than leave a project that cannot run.
 #
 # This repository is itself a working project, so nothing is templated in
 # place. A templated file has a `<file>.jinja` twin next to the real file;
@@ -21,9 +27,15 @@
 # Two more rules:
 #   - Files a project adds are never touched: Copier only handles the
 #     template's own paths.
-#   - CLAUDE.md is template-owned, but the template never changes the lines from
-#     `## Project` to the end (CI checks this), so a project's text there always
-#     survives the merge.
+#   - Every CLAUDE.md is template-owned, but the template never changes the
+#     lines from `## Project` to the end (CI checks every tracked CLAUDE.md),
+#     so a project's text there always survives the merge. That includes
+#     `### Known mistakes`, which is the project's (review 2026-12-10: A-6, E-2).
+#   - Eval cases, the reference cases included, are the project's after the
+#     first copy: an update never adds, changes or deletes one, so it cannot
+#     move a case together with the code the case judges. A template change to
+#     a reference case reaches projects as a CHANGELOG migration note
+#     (review 2026-12-10: E-3).
 
 _min_copier_version: "9.19"
 _templates_suffix: .jinja
@@ -49,6 +61,8 @@ _exclude:
   - scripts/tests/fixtures/repo-settings/today.json
   - .github/workflows/template.yml
   - .github/template_check.py
+  # Tests that render this template with Copier.
+  - scripts/tests/test_template_mechanics.py
   # PROJECT_OWNED, during updates only. Both the old and the new render leave
   # them out, so no template change can reach them. Keep this list and
   # _skip_if_exists in step.
@@ -72,8 +86,6 @@ _exclude:
     !lessons/README.md
     !ops/README.md
     !evals/cases/README.md
-    !evals/cases/reference/
-    !evals/cases/reference/**
     {%- endif %}
 
 # PROJECT_OWNED, during copies: never overwrite one that already exists (for
@@ -85,6 +97,12 @@ _skip_if_exists:
   - .env.example
   - uv.lock
   - pnpm-lock.yaml
+  - evals/cases/reference/**
+
+# Run only with --trust, and only on the first copy. Harmless inside a repo.
+_tasks:
+  - command: [git, init, --quiet, --initial-branch=main]
+    when: "{{ _copier_operation == 'copy' }}"
 
 project_name:
   type: str

@@ -1,6 +1,7 @@
 # One front door for both workspaces (ADR 0001). Recipes are plain commands so
-# they run the same under sh and cmd.exe. CI calls `make verify`, nothing else,
-# so a green local run means a green CI run.
+# they run the same under sh and cmd.exe. `make ci` runs every check CI
+# requires, and every CI workflow starts its checks through it (each job runs
+# one part with CHECK=), so a green `make ci` here means a green CI.
 #
 # Prerequisites: make, uv at the exact [tool.uv] required-version in
 # pyproject.toml (`uv self update <version>`), and pnpm >= 9.7 on any Node
@@ -10,11 +11,14 @@
 # "devEngines.runtime".
 
 .DEFAULT_GOAL := help
-.PHONY: help setup verify verify-fast test contracts evals filters secrets pr-rules
+.PHONY: help setup ci verify verify-fast test contracts evals filters secrets pr-rules
 
 help:
 	@echo "make setup        install locked Python and TypeScript dependencies, and the"
 	@echo "                  pre-commit secret scan (git core.hooksPath=.githooks)"
+	@echo "make ci           every check CI requires, in order: verify, evals,"
+	@echo "                  secrets, pr-rules; stops at the first failure."
+	@echo "                  CHECK=<one of them> runs one, as each CI job does"
 	@echo "make verify       preflight, format check, lint, type check, unit tests,"
 	@echo "                  contracts drift; stops at the first failing stage"
 	@echo "                  PACKAGE=web limits it to one package (CI runs one job each)"
@@ -30,7 +34,19 @@ help:
 	@echo "                  from the package graph in scripts/verify.py"
 	@echo "make pr-rules     what this branch changes at once, against main: evals with"
 	@echo "                  judged code, .claude settings, hooks, accepted ADRs"
-	@echo "                  (the CI pr rules check, without labels; BASE=ref sets the base)"
+	@echo "                  (the CI pr rules check, without labels; BASE=ref sets the base;"
+	@echo "                  CI adds PR_HEAD, LABEL_EVENTS and PUSHED_AT)"
+
+# The checks CI requires, in the order `make ci` runs them. Prerequisites run
+# in order and make stops at the first that fails.
+CI_CHECKS := verify evals secrets pr-rules
+ifneq ($(CHECK),)
+ifneq ($(filter-out $(CI_CHECKS),$(CHECK)),)
+$(error CHECK=$(CHECK): use one of $(CI_CHECKS))
+endif
+endif
+
+ci: $(or $(CHECK),$(CI_CHECKS))
 
 setup:
 	uv sync --locked --all-packages
@@ -59,5 +75,8 @@ secrets:
 filters:
 	uv run --locked python scripts/verify.py --write-filters
 
+# Standard library only, so --no-project: the CI job (pull_request_target)
+# installs nothing. With LABEL_EVENTS it judges a PR as CI does; without, the
+# local half that make verify also runs.
 pr-rules:
-	uv run --locked python scripts/pr_rules.py --local$(if $(BASE), --base $(BASE))
+	uv run --no-project python scripts/pr_rules.py$(if $(LABEL_EVENTS), --label-events $(LABEL_EVENTS) --pushed-at $(PUSHED_AT), --local)$(if $(BASE), --base $(BASE))$(if $(PR_HEAD), --head $(PR_HEAD))

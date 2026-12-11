@@ -1,6 +1,7 @@
 """Secret scan: one pinned gitleaks, one config, run by the pre-commit hook and CI.
 
     python scripts/secrets.py                 # commits since main, then staged changes
+                                              # (no main yet: every commit on HEAD)
     python scripts/secrets.py --staged        # staged changes (the pre-commit hook)
     python scripts/secrets.py --range A..B    # every commit in A..B (CI)
     python scripts/secrets.py --all           # the whole history
@@ -135,13 +136,34 @@ def git(*args: str) -> str:
     ).stdout.strip()
 
 
-def merge_base() -> str:
+def inside_repo() -> bool:
+    try:
+        return git("rev-parse", "--is-inside-work-tree") == "true"
+    except subprocess.CalledProcessError:
+        return False
+
+
+def has_commits() -> bool:
+    try:
+        git("rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+    except subprocess.CalledProcessError:
+        return False
+    return True
+
+
+def since_main() -> str | None:
+    """The --log-opts range of commits this branch adds to main. None when
+    HEAD has no commits yet. With no main to compare with (a new project, a
+    branch under another name), every commit on HEAD: never less than main
+    would give (review 2026-12-10: E-4)."""
+    if not has_commits():
+        return None
     for ref in ("origin/main", "main"):
         try:
-            return git("merge-base", "HEAD", ref)
+            return f"{git('merge-base', 'HEAD', ref)}..HEAD"
         except subprocess.CalledProcessError:
             continue
-    sys.exit("secret scan: cannot find main; pass --range or --all")
+    return "HEAD"
 
 
 def default_branch(remote: str) -> str:
@@ -228,6 +250,16 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.install_hook:
+        if not inside_repo():
+            # A copy whose `git init` task did not run, or a folder git does not know
+            # (review 2026-12-10: E-4). Nothing can be committed here, so
+            # nothing goes unscanned; say how to get the hooks.
+            print(
+                "secret scan: not a git repository, so no git hooks were installed."
+                " Run `git init --initial-branch=main`, then `make setup` again.",
+                flush=True,
+            )
+            return 0
         git("config", "core.hooksPath", HOOKS_DIR)
         ensure()
         print(f"secret scan: git hooks installed (core.hooksPath={HOOKS_DIR})")
@@ -240,9 +272,14 @@ def main(argv: list[str] | None = None) -> int:
         return scan([f"--log-opts={args.range}"])
     if args.all:
         return scan([])
-    print("secret scan: commits since main", flush=True)
-    if code := scan([f"--log-opts={merge_base()}..HEAD"]):
-        return code
+    commits = since_main()
+    if commits is None:
+        print("secret scan: no commits yet", flush=True)
+    else:
+        where = "since main" if commits != "HEAD" else "on HEAD (no main yet)"
+        print(f"secret scan: commits {where}", flush=True)
+        if code := scan([f"--log-opts={commits}"]):
+            return code
     print("secret scan: staged changes", flush=True)
     return scan(["--pre-commit", "--staged"])
 
