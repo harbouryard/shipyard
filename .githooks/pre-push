@@ -1,0 +1,8 @@
+#!/bin/sh
+# Installed by `make setup` (core.hooksPath=.githooks). Refuses a push that
+# would update or delete the default branch, then scans every commit being
+# pushed with the same pinned gitleaks and config as CI (ADR 0008). It judges
+# what git is about to send, so commits made with --no-verify, plumbing,
+# cherry-pick or rebase are scanned too. Git passes the remote name and URL as
+# arguments and the refs on stdin.
+exec uv run --locked python scripts/secrets.py --pre-push "$@"

@@ -138,9 +138,6 @@ def run_main(argv: list[str], run: Run) -> int:
     return code
 
 
-xfail = pytest.mark.xfail(strict=True, raises=AssertionError)
-
-
 # --- mutations of the hardened state --------------------------------------
 
 
@@ -381,7 +378,6 @@ def test_license_is_apache_2() -> None:
 # --- B-1, A-21, F-3: the settings check -------------------------------------
 
 
-@xfail
 def test_today_state_fails() -> None:
     assert check(responses("today"), PINS) == CONTROLS
 
@@ -535,7 +531,6 @@ LAST_PUSH_VARIANTS: list[tuple[str, Callable[[Responses], None]]] = [
 ]
 
 
-@xfail
 @pytest.mark.parametrize(
     "mutate", [m for _, m in LAST_PUSH_SHAPES], ids=[n for n, _ in LAST_PUSH_SHAPES]
 )
@@ -554,7 +549,6 @@ def test_last_push_variants_pass(mutate: Callable[[Responses], None]) -> None:
     assert check(data, PINS) == set()
 
 
-@xfail
 def test_cli_protection_unreadable_fails_closed() -> None:
     partly = responses("hardened")
     partly[PROTECTION] = RuntimeError("gh: HTTP 403")
@@ -623,17 +617,14 @@ AGENT_SHAPES: list[tuple[str, Callable[[Responses], None]]] = [
 ]
 
 
-@xfail
 def test_today_agent_fails() -> None:
     assert check_agent(responses("today")) == CONTROLS | {"agent_identity"}
 
 
-@xfail
 def test_hardened_agent_passes() -> None:
     assert check_agent(responses("hardened")) == set()
 
 
-@xfail
 @pytest.mark.parametrize(
     "mutate", [m for _, m in AGENT_SHAPES], ids=[n for n, _ in AGENT_SHAPES]
 )
@@ -643,7 +634,6 @@ def test_agent_shapes_fail(mutate: Callable[[Responses], None]) -> None:
     assert check_agent(data) == {"agent_identity"}
 
 
-@xfail
 def test_agent_not_judged_without_login() -> None:
     data = responses("hardened")
     role("admin")(data)
@@ -651,7 +641,6 @@ def test_agent_not_judged_without_login() -> None:
     assert check_agent(data) == {"agent_identity"}
 
 
-@xfail
 def test_cli_agent_login() -> None:
     args = ["--repo", REPO, "--pin-tag", f"v0.1.0={TAG_SHA}", "--agent-login", AGENT]
     assert run_main(args, runner(responses("hardened"))) == 0

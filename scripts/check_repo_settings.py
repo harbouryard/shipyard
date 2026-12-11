@@ -1,6 +1,9 @@
-"""Check a GitHub repository's security settings (review 2026-12-10: B-1, A-21, F-3).
+"""Check a GitHub repository's security settings (review 2026-12-10).
+
+Findings: B-1, A-18, A-21, F-3.
 
     python scripts/check_repo_settings.py --repo OWNER/NAME [--pin-tag v0.1.0=SHA]
+                                          [--agent-login LOGIN]
 
 Reads, never writes. Run it with an admin token (`gh auth status`): a token
 without admin scope cannot see some of these settings, and an unreadable
@@ -12,7 +15,15 @@ setting fails. It judges what GitHub enforces and shows, not how it was set:
   refs/tags/v0.1.0 and refs/tags/v99.0.0, after its exclude patterns);
 - private vulnerability reporting is enabled;
 - GitHub detects a license and a SECURITY.md on the default branch;
-- each --pin-tag tag still resolves to its commit.
+- each --pin-tag tag still resolves to its commit;
+- the default branch requires a pull request approved by a code owner, by at
+  least one reviewer, and by someone other than the last pusher, with no
+  admin bypass: through branch protection, or an active, bypass-free branch
+  ruleset with a pull_request rule (last_push_approval);
+- with --agent-login, the agent's account is in no team, and not named, in the
+  CODEOWNERS GitHub reads, and its role is write or lower, so its approval
+  never counts as a code owner's and it cannot change protection
+  (agent_identity, docs/agent-identity.md).
 
 Exit status: 0 all on, 1 a control is off, 2 a setting could not be read.
 CI does not run this: GITHUB_TOKEN cannot read these settings.
@@ -21,6 +32,7 @@ CI does not run this: GITHUB_TOKEN cannot read these settings.
 from __future__ import annotations
 
 import argparse
+import base64
 import fnmatch
 import json
 import subprocess
@@ -39,6 +51,8 @@ SCANNING_CONTROLS = (
 TAG_PROBES = ("refs/tags/v0.1.0", "refs/tags/v99.0.0")
 TAG_RULES = ("update", "deletion")
 POLICY_PATHS = ("SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md")
+CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
+AGENT_ROLES = ("read", "triage", "write")
 
 
 class ReadError(Exception):
@@ -61,8 +75,12 @@ def gh(path: str) -> Any:
     raise ReadError(f"gh api {path}: {result.stderr.strip() or result.returncode}")
 
 
-def matches(ref: str, include: Sequence[str], exclude: Sequence[str]) -> bool:
+def matches(
+    ref: str, include: Sequence[str], exclude: Sequence[str], default: str = ""
+) -> bool:
     def hit(pattern: str) -> bool:
+        if pattern == "~DEFAULT_BRANCH":
+            return bool(default) and ref == f"refs/heads/{default}"
         return pattern == "~ALL" or fnmatch.fnmatchcase(ref, pattern)
 
     return any(hit(p) for p in include) and not any(hit(p) for p in exclude)
@@ -81,6 +99,85 @@ def protects_tags(ruleset: dict[str, Any], rule: str) -> bool:
     return all(matches(ref, include, exclude) for ref in TAG_PROBES)
 
 
+def protection_gap(protection: Any) -> str | None:
+    """Why branch protection does not require last-push approval, or None."""
+    if not isinstance(protection, dict):
+        return "the branch is not protected"
+    reviews = protection.get("required_pull_request_reviews")
+    if not isinstance(reviews, dict):
+        return "pull request reviews are not required"
+    if reviews.get("require_last_push_approval") is not True:
+        return "require_last_push_approval is off"
+    if reviews.get("require_code_owner_reviews") is not True:
+        return "code owner review is not required"
+    if int(reviews.get("required_approving_review_count") or 0) < 1:
+        return "no approving review is required"
+    allowances = reviews.get("bypass_pull_request_allowances") or {}
+    if any(allowances.get(kind) for kind in ("users", "teams", "apps")):
+        return "some actors may bypass the pull request requirement"
+    if (protection.get("enforce_admins") or {}).get("enabled") is not True:
+        return "admins can bypass it (enforce_admins is off)"
+    return None
+
+
+def ruleset_requires_last_push(ruleset: dict[str, Any], branch: str) -> bool:
+    if ruleset.get("target") != "branch" or ruleset.get("enforcement") != "active":
+        return False
+    if ruleset.get("bypass_actors") != []:
+        return False
+    ref_name = (ruleset.get("conditions") or {}).get("ref_name") or {}
+    include = ref_name.get("include") or []
+    exclude = ref_name.get("exclude") or []
+    if not matches(f"refs/heads/{branch}", include, exclude, default=branch):
+        return False
+    for rule in ruleset.get("rules") or []:
+        params = rule.get("parameters") or {}
+        if (
+            rule.get("type") == "pull_request"
+            and params.get("require_last_push_approval") is True
+            and params.get("require_code_owner_review") is True
+            and int(params.get("required_approving_review_count") or 0) >= 1
+        ):
+            return True
+    return False
+
+
+def codeowners_owners(api: str, run: Run) -> set[str] | None:
+    """The owners (@org/team or @user) in the CODEOWNERS GitHub uses."""
+    for path in CODEOWNERS_PATHS:
+        found = run(f"{api}/contents/{path}")
+        if isinstance(found, dict) and found.get("content"):
+            text = base64.b64decode(found["content"]).decode("utf-8", "replace")
+            owners: set[str] = set()
+            for line in text.splitlines():
+                line = line.split("#", 1)[0].strip()
+                owners.update(w for w in line.split()[1:] if w.startswith("@"))
+            return owners
+    return None
+
+
+def agent_gaps(api: str, login: str, run: Run) -> list[str]:
+    """Why the agent's account could act as a code owner or admin."""
+    gaps: list[str] = []
+    owners = codeowners_owners(api, run)
+    if owners is None:
+        gaps.append(f"no CODEOWNERS in {', '.join(CODEOWNERS_PATHS)}")
+        owners = set()
+    if f"@{login}".lower() in {o.lower() for o in owners if "/" not in o}:
+        gaps.append(f"{login} is named as a code owner")
+    for team in sorted(o for o in owners if "/" in o):
+        org, slug = team[1:].split("/", 1)
+        membership = run(f"orgs/{org}/teams/{slug}/memberships/{login}")
+        if membership is not None:
+            state = (membership or {}).get("state", "unknown")
+            gaps.append(f"{login} is a member of code-owner team {team} ({state})")
+    permission = run(f"{api}/collaborators/{login}/permission")
+    role = (permission or {}).get("role_name") or (permission or {}).get("permission")
+    if role not in AGENT_ROLES:
+        gaps.append(f"{login} has role {role or 'unknown'}; it needs write or lower")
+    return gaps
+
+
 def resolve_tag(repo: str, tag: str, run: Run) -> str | None:
     ref = run(f"repos/{repo}/git/ref/tags/{tag}")
     obj = (ref or {}).get("object") or {}
@@ -93,7 +190,12 @@ def resolve_tag(repo: str, tag: str, run: Run) -> str | None:
     return sha if isinstance(sha, str) else None
 
 
-def check(repo: str, run: Run = gh, pins: dict[str, str] | None = None) -> list[str]:
+def check(
+    repo: str,
+    run: Run = gh,
+    pins: dict[str, str] | None = None,
+    agent_login: str | None = None,
+) -> list[str]:
     """One "<control>: why" line per control that is off. Raises if unreadable."""
     failures: list[str] = []
     api = f"repos/{repo}"
@@ -137,6 +239,15 @@ def check(repo: str, run: Run = gh, pins: dict[str, str] | None = None) -> list[
             f"security_policy: none of {', '.join(POLICY_PATHS)} on the default branch"
         )
 
+    branch = info.get("default_branch") or "main"
+    gap = protection_gap(run(f"{api}/branches/{branch}/protection"))
+    if gap and not any(ruleset_requires_last_push(r, branch) for r in rulesets):
+        failures.append(f"last_push_approval: {branch}: {gap}, and no branch ruleset")
+
+    if agent_login:
+        for why in agent_gaps(api, agent_login, run):
+            failures.append(f"agent_identity: {why}")
+
     for tag, expected in (pins or {}).items():
         actual = resolve_tag(repo, tag, run)
         if actual is None or not actual.startswith(expected.lower()):
@@ -159,9 +270,17 @@ def main(argv: Sequence[str] | None = None, run: Run = gh) -> int:
     parser.add_argument(
         "--pin-tag", type=parse_pin, action="append", default=[], metavar="TAG=SHA"
     )
+    parser.add_argument(
+        "--agent-login", metavar="LOGIN", help="the account the agent uses"
+    )
     args = parser.parse_args(argv)
     try:
-        failures = check(args.repo, run=run, pins=dict(args.pin_tag))
+        failures = check(
+            args.repo,
+            run=run,
+            pins=dict(args.pin_tag),
+            agent_login=args.agent_login,
+        )
     except Exception as error:  # any unread setting fails closed
         print(f"... could not read: {error}")
         print("repo settings check FAILED: a setting could not be read")
