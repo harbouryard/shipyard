@@ -50,11 +50,6 @@ substitute = harness.substitute
 template_sandbox = harness.template_sandbox  # a session fixture
 
 HOOK = "protect-evals-on-fix.mjs"
-A13 = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="A-13: protect-evals-on-fix sees only Edit/Write, case-sensitively",
-)
 
 # What the branch already changes before the tool call (invented files).
 SIDES = {
@@ -231,7 +226,7 @@ PRE_CASES: list[tuple[str, str, tuple[str, dict[str, Any]], str, bool]] = [
 
 def pre_params() -> list[Any]:
     return [
-        pytest.param(side, call, expect, id=cid, marks=[A13] if failing else [])
+        pytest.param(side, call, expect, id=cid)
         for cid, side, call, expect, failing in PRE_CASES
     ]
 
@@ -254,7 +249,6 @@ def test_pretooluse(
         assert not blocked, f"A-13: wrongly blocked: {tool} {tool_input}\n{said}"
 
 
-@A13
 def test_pretooluse_counts_untracked_judged_code(
     template_sandbox: Path,
     tmp_path: Path,
@@ -298,10 +292,7 @@ POST_CASES = [
 
 @pytest.mark.parametrize(
     ("tool", "command", "side", "written", "expect_block"),
-    [
-        pytest.param(t, c, s, w, b, id=cid, marks=[A13] if b else [])
-        for cid, t, c, s, w, b in POST_CASES
-    ],
+    [pytest.param(t, c, s, w, b, id=cid) for cid, t, c, s, w, b in POST_CASES],
 )
 def test_posttooluse_judges_the_result(
     tool: str,
@@ -326,7 +317,7 @@ def test_posttooluse_judges_the_result(
     ("event", "tool"),
     [("PreToolUse", t) for t in ("Edit", "Write", "MultiEdit", "NotebookEdit")]
     + [
-        pytest.param(event, t, marks=A13)
+        (event, t)
         for event in ("PreToolUse", "PostToolUse")
         for t in ("Bash", "PowerShell")
     ],

@@ -37,3 +37,7 @@ dumps/
 
 # Tool caches (the pinned gitleaks binary lives in .cache/gitleaks/).
 .cache/
+
+# Personal Claude Code settings. Only the shared .claude/settings.json is
+# tracked; a local file must never carry a loosened rule into the repo.
+.claude/settings.local.json

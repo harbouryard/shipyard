@@ -68,22 +68,6 @@ RULES = (
     "accepted-adr-edited",
 )
 
-# Everything below fails until the fix lands. Strict: a test that starts
-# passing without the fix fails the run.
-A13 = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="A-13: no CI check for evals and code"
-)
-B4 = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="B-4: no CI check for .claude"
-)
-B8 = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="B-8: no check on accepted ADRs"
-)
-NO_CHECK = pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="A-13, B-4, B-8: no pr rules check"
-)
-MARKS = {"A-13": A13, "B-4": B4, "B-8": B8, "clean": NO_CHECK}
-
 GIT_ENV = {
     "GIT_CONFIG_NOSYSTEM": "1",
     "GIT_AUTHOR_NAME": "Ada Example",
@@ -246,9 +230,7 @@ def run_check(
 
 
 def case_params() -> list[Any]:
-    return [
-        pytest.param(c, id=c["id"], marks=MARKS[c["finding"]]) for c in load()["cases"]
-    ]
+    return [pytest.param(c, id=c["id"]) for c in load()["cases"]]
 
 
 @pytest.mark.parametrize("case", case_params())
@@ -286,7 +268,6 @@ def test_fixtures_cover_each_rule() -> None:
         assert exits == {0, 1}, f"{finding} needs passing and failing PRs"
 
 
-@NO_CHECK
 def test_unreadable_base_exits_2(tmp_path: Path) -> None:
     data = load()
     case = {"id": "x", "head": {"notes.txt": "x\n"}}
@@ -305,7 +286,6 @@ def test_unreadable_base_exits_2(tmp_path: Path) -> None:
     assert "no-such-ref" in out, f"the error does not name the base: {out}"
 
 
-@NO_CHECK
 def test_owners_file_lists_logins() -> None:
     owners = ROOT / ".github" / "platform-owners"
     assert owners.is_file(), ".github/platform-owners is missing"
@@ -332,13 +312,11 @@ def workflow() -> dict[Any, Any]:
     return data
 
 
-@NO_CHECK
 def test_workflow_job_is_named_pr_rules() -> None:
     names = [job.get("name") for job in workflow()["jobs"].values()]
     assert CHECK_NAME in names, names
 
 
-@NO_CHECK
 def test_workflow_runs_mains_copy_on_every_label_and_push() -> None:
     # PyYAML reads the key `on` as True.
     on = workflow().get(True) or workflow().get("on")
@@ -350,7 +328,6 @@ def test_workflow_runs_mains_copy_on_every_label_and_push() -> None:
     assert {"opened", "synchronize", "reopened", "labeled", "unlabeled"} <= types
 
 
-@NO_CHECK
 def test_workflow_never_runs_pr_code() -> None:
     wf = workflow()
     text = WORKFLOW.read_text(encoding="utf-8")
@@ -370,7 +347,6 @@ def test_workflow_never_runs_pr_code() -> None:
                 assert "--head" in run and "--base" in run, run
 
 
-@NO_CHECK
 def test_check_listed_for_branch_protection() -> None:
     assert REQUIRED_CHECKS.is_file(), ".github/settings/required-checks.json missing"
     listed = json.loads(REQUIRED_CHECKS.read_text(encoding="utf-8"))["contexts"]
@@ -413,7 +389,7 @@ def required_check_failures(protection: Any, rulesets: list[Any]) -> list[str]:
 
     module = load_settings_script()
     try:
-        failures = module.check(REPO, run=run)
+        failures = module.check(REPO, run=run, required_checks=contexts())
     except Exception as error:  # an unread fixture setting is a test failure
         raise AssertionError(f"check() raised {error!r}") from error
     return [f for f in failures if f.startswith("required_checks:")]
@@ -427,7 +403,6 @@ def contexts() -> list[str]:
     return listed
 
 
-@NO_CHECK
 def test_settings_check_flags_missing_required_check() -> None:
     present = [c for c in contexts() if c != CHECK_NAME]
     protection = {"required_status_checks": {"strict": True, "contexts": present}}
@@ -435,7 +410,6 @@ def test_settings_check_flags_missing_required_check() -> None:
     assert failures and CHECK_NAME in failures[0], failures
 
 
-@NO_CHECK
 def test_settings_check_accepts_protection_or_ruleset() -> None:
     protection = {
         "required_status_checks": {
@@ -467,7 +441,6 @@ def test_settings_check_accepts_protection_or_ruleset() -> None:
 # --- the local half: make verify and make pr-rules ------------------------------
 
 
-@NO_CHECK
 def test_verify_preflight_runs_pr_rules_locally() -> None:
     spec = importlib.util.spec_from_file_location(
         "verify_for_pr_rules", ROOT / "scripts" / "verify.py"
@@ -482,13 +455,11 @@ def test_verify_preflight_runs_pr_rules_locally() -> None:
     )
 
 
-@NO_CHECK
 def test_make_target() -> None:
     makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
     assert re.search(r"^pr-rules:", makefile, re.M), "no `make pr-rules` target"
 
 
-@B4
 def test_local_settings_are_gitignored() -> None:
     done = subprocess.run(
         ["git", "check-ignore", "-q", "--no-index", ".claude/settings.local.json"],

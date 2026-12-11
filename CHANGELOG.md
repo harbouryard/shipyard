@@ -48,6 +48,23 @@ routine steps for any release that touches a manifest are:
 
 ## Unreleased
 
+### Added
+
+- A `pr rules` check (`scripts/pr_rules.py`, `.github/workflows/pr-rules.yml`)
+  that compares each pull request with main. It fails when the PR changes:
+  - `evals/` together with the code the evals judge
+  - `.claude/settings.json` so that its deny, ask or hooks entries are no
+    longer a superset of main's
+  - a hook under `.claude/hooks/` or `.githooks/`
+  - an accepted ADR beyond its status line
+
+  A platform owner's `platform-approved` label, added after the last push,
+  lets the settings and hook rules pass. `make verify` runs the same rules
+  without labels, and `make pr-rules` runs them on their own.
+- `.github/platform-owners`, a new **project-owned** file: the GitHub logins
+  whose label counts. `copier copy` writes the template's logins and
+  `copier update` never touches the file.
+
 ### Changed
 
 - The `tool-risk-tier` hook also covers shell commands. It blocks a Bash or
@@ -55,11 +72,19 @@ routine steps for any release that touches a manifest are:
   `tee`, `cp`, `mv`, `sed -i`, `Set-Content` and the like), so tool files go
   through Edit or Write where their tier is checked first. After every shell
   command it re-checks changed tool files and reports any without a valid tier.
+- The `protect-evals-on-fix` hook also covers Bash and PowerShell, compares
+  paths in lower case, and after each shell command reports a branch that now
+  changes both `evals/` and judged code.
+- `.claude/settings.local.json` is gitignored.
 
 ### Migration notes
 
-None beyond `copier update`. Agents that wrote tool modules through the shell
-now get a hook message telling them to use Edit or Write instead.
+1. Run `copier update`. Agents that wrote tool modules through the shell now
+   get a hook message telling them to use Edit or Write instead.
+2. Create `.github/platform-owners` with your platform team's logins, one per
+   line. `copier update` does not write project-owned files, so it is missing
+   until you add it. Until then no label can approve a hook or settings change.
+3. In branch protection for main, add `pr rules` to the required checks.
 
 ## 0.1.0 - 2026-12-10
 

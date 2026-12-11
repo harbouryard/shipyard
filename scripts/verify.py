@@ -191,6 +191,10 @@ def stages(pkgs: list[Package]) -> list[tuple[str, list[Command]]]:
             # CI supply-chain settings (pinned actions, credentials, timeouts,
             # uv version, Dependabot) are repo-wide, so every package checks them.
             + when(pkgs, ["pytest", "-q", "scripts/tests"])
+            # What the branch changes at once (evals with judged code, .claude
+            # settings, hooks, accepted ADRs): the `pr rules` check, without
+            # labels. Skips itself when there is no main to compare with.
+            + when(pkgs, [sys.executable, "scripts/pr_rules.py", "--local"])
             # Fails on any action not pinned to a commit SHA (review F-1) and on
             # checkouts that keep the job token on disk (F-6).
             + when(

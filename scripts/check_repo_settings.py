@@ -3,7 +3,7 @@
 Findings: B-1, A-18, A-21, F-3.
 
     python scripts/check_repo_settings.py --repo OWNER/NAME [--pin-tag v0.1.0=SHA]
-                                          [--agent-login LOGIN]
+                                          [--agent-login LOGIN] [--required-checks]
 
 Reads, never writes. Run it with an admin token (`gh auth status`): a token
 without admin scope cannot see some of these settings, and an unreadable
@@ -24,6 +24,10 @@ setting fails. It judges what GitHub enforces and shows, not how it was set:
   CODEOWNERS GitHub reads, and its role is write or lower, so its approval
   never counts as a code owner's and it cannot change protection
   (agent_identity, docs/agent-identity.md).
+- with --required-checks, every status check listed in
+  .github/settings/required-checks.json is required on the default branch,
+  by branch protection or by an active, bypass-free branch ruleset
+  (required_checks).
 
 Exit status: 0 all on, 1 a control is off, 2 a setting could not be read.
 CI does not run this: GITHUB_TOKEN cannot read these settings.
@@ -38,6 +42,7 @@ import json
 import subprocess
 import sys
 from collections.abc import Callable, Sequence
+from pathlib import Path
 from typing import Any
 
 Run = Callable[[str], Any]
@@ -53,6 +58,9 @@ TAG_RULES = ("update", "deletion")
 POLICY_PATHS = ("SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md")
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
 AGENT_ROLES = ("read", "triage", "write")
+REQUIRED_CHECKS = (
+    Path(__file__).resolve().parents[1] / ".github/settings/required-checks.json"
+)
 
 
 class ReadError(Exception):
@@ -142,6 +150,40 @@ def ruleset_requires_last_push(ruleset: dict[str, Any], branch: str) -> bool:
     return False
 
 
+def required_contexts(
+    protection: Any, rulesets: list[dict[str, Any]], branch: str
+) -> set[str]:
+    """Status checks GitHub requires on the branch: branch protection's, plus
+    those of every active, bypass-free branch ruleset that covers it."""
+    found: set[str] = set()
+    checks = (
+        protection.get("required_status_checks")
+        if isinstance(protection, dict)
+        else None
+    )
+    if isinstance(checks, dict):
+        found.update(str(c) for c in checks.get("contexts") or [])
+        found.update(str(c.get("context")) for c in checks.get("checks") or [])
+    for ruleset in rulesets:
+        if ruleset.get("target") != "branch" or ruleset.get("enforcement") != "active":
+            continue
+        if ruleset.get("bypass_actors") != []:
+            continue
+        ref_name = (ruleset.get("conditions") or {}).get("ref_name") or {}
+        include = ref_name.get("include") or []
+        exclude = ref_name.get("exclude") or []
+        if not matches(f"refs/heads/{branch}", include, exclude, default=branch):
+            continue
+        for rule in ruleset.get("rules") or []:
+            if rule.get("type") == "required_status_checks":
+                params = rule.get("parameters") or {}
+                found.update(
+                    str(c.get("context"))
+                    for c in params.get("required_status_checks") or []
+                )
+    return found
+
+
 def codeowners_owners(api: str, run: Run) -> set[str] | None:
     """The owners (@org/team or @user) in the CODEOWNERS GitHub uses."""
     for path in CODEOWNERS_PATHS:
@@ -195,6 +237,7 @@ def check(
     run: Run = gh,
     pins: dict[str, str] | None = None,
     agent_login: str | None = None,
+    required_checks: Sequence[str] | None = None,
 ) -> list[str]:
     """One "<control>: why" line per control that is off. Raises if unreadable."""
     failures: list[str] = []
@@ -240,9 +283,18 @@ def check(
         )
 
     branch = info.get("default_branch") or "main"
-    gap = protection_gap(run(f"{api}/branches/{branch}/protection"))
+    protection = run(f"{api}/branches/{branch}/protection")
+    gap = protection_gap(protection)
     if gap and not any(ruleset_requires_last_push(r, branch) for r in rulesets):
         failures.append(f"last_push_approval: {branch}: {gap}, and no branch ruleset")
+
+    if required_checks:
+        required = required_contexts(protection, rulesets, branch)
+        missing = [c for c in required_checks if c not in required]
+        if missing:
+            failures.append(
+                f"required_checks: {branch} does not require {', '.join(missing)}"
+            )
 
     if agent_login:
         for why in agent_gaps(api, agent_login, run):
@@ -273,13 +325,23 @@ def main(argv: Sequence[str] | None = None, run: Run = gh) -> int:
     parser.add_argument(
         "--agent-login", metavar="LOGIN", help="the account the agent uses"
     )
+    parser.add_argument(
+        "--required-checks",
+        action="store_true",
+        help=f"require the checks in {REQUIRED_CHECKS.name} on the default branch",
+    )
     args = parser.parse_args(argv)
     try:
+        required = None
+        if args.required_checks:
+            listed = json.loads(REQUIRED_CHECKS.read_text(encoding="utf-8"))
+            required = [str(c) for c in listed["contexts"]]
         failures = check(
             args.repo,
             run=run,
             pins=dict(args.pin_tag),
             agent_login=args.agent_login,
+            required_checks=required,
         )
     except Exception as error:  # any unread setting fails closed
         print(f"... could not read: {error}")
