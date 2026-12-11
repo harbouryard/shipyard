@@ -27,12 +27,6 @@ ROOT = Path(__file__).resolve().parents[2]
 SRC = "agent-api/src/shipyard_agent_api"
 MODEL_CLIENT = f"{SRC}/reference/model_client.py"
 
-B8 = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="B-8: no banned-api rule keeps network clients out of agent-api",
-)
-
 # Each snippet uses what it imports, so the only finding can be the ban.
 BANNED = {
     "httpx": "import httpx\n\nhttpx.get('http://x.test')\n",
@@ -81,7 +75,6 @@ def lint(path: str, source: str) -> tuple[int, str]:
     return proc.returncode, proc.stdout + proc.stderr
 
 
-@B8
 @pytest.mark.parametrize("path", SERVICE_PATHS)
 @pytest.mark.parametrize("name", sorted(BANNED))
 def test_banned_in_service_code(path: str, name: str) -> None:

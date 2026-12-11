@@ -3,8 +3,13 @@
 //      files, and folders that could hold customer data.
 //   2. Blocks writing a secret value: private keys, credentials assigned to
 //      literals, URLs with a password, long high-entropy tokens.
-//   3. In data folders (eval cases, fixtures, lessons, ops), blocks email
-//      addresses outside the reserved test domains (ADR 0005).
+//   3. In data folders (eval cases, fixtures, lessons, ops), any tests/ folder
+//      and specs/, blocks personal data (ADR 0005, review 2026-12-10 B-7):
+//      email addresses outside the reserved test domains, phone numbers
+//      outside the reserved fictional ranges, and IBANs. The patterns and the
+//      scope are the ones in .gitleaks.toml, which judges what is committed
+//      however it was written; scripts/tests/test_data_policy.py holds both
+//      layers to one table of values.
 
 //
 // Reads are judged on the file that would be opened, not on how the command
@@ -204,7 +209,7 @@ function findSecret(text) {
   return null;
 }
 
-const DATA_DIR = /^(evals\/|lessons\/|ops\/)|(^|\/)fixtures\//;
+const DATA_DIR = /(^|\/)(evals|lessons|ops|specs)\/|(^|\/)(fixtures|tests)\//;
 const TEST_DOMAIN = /(^|\.)(example\.(test|com|org|net)|test|example|invalid|localhost)$/i;
 
 function findRealEmail(text) {
@@ -212,6 +217,29 @@ function findRealEmail(text) {
     if (!TEST_DOMAIN.test(m[1])) return m[0];
   }
   return null;
+}
+
+// Copied from .gitleaks.toml (phone-in-data, iban-in-data); keep them equal.
+const PHONE =
+  /\+[1-9]\d{0,2}(?:[ .-]?\(?\d{1,5}\)?){2,6}\b|(?:^|[^0-9 ]|[^0-9] )0\d{2,4}[ -]\d{3,4}[ -]?\d{3,4}\b|\(\d{3}\) ?\d{3}[ .-]\d{4}\b|\b\d{3}[.-]\d{3}[.-]\d{4}\b/g;
+const FICTIONAL_PHONE = [
+  // Ofcom's ranges reserved for drama, never assigned to anyone.
+  /(?:\+44 ?|0)(?:20 ?7946 ?0|1\d1 ?496 ?0|1632 ?960|7700 ?900|28 ?9649 ?6|29 ?2018 ?0|808 ?157 ?0|909 ?879 ?0|3069 ?990)\d{3}$/,
+  // NANP 555-0100 to 555-0199, reserved for fiction.
+  /555[ .-]?01\d\d$/,
+];
+const IBAN =
+  /\b(?:AD|AE|AL|AT|AZ|BA|BE|BG|BH|BI|BR|BY|CH|CR|CY|CZ|DE|DJ|DK|DO|EE|EG|ES|FI|FK|FO|FR|GB|GE|GI|GL|GR|GT|HR|HU|IE|IL|IQ|IS|IT|JO|KW|KZ|LB|LC|LI|LT|LU|LV|LY|MC|MD|ME|MK|MN|MR|MT|MU|NI|NL|NO|OM|PK|PL|PS|PT|QA|RO|RS|RU|SA|SC|SD|SE|SI|SK|SM|SO|ST|SV|TL|TN|TR|UA|VA|VG|XK|YE)\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b/;
+
+function findPhone(text) {
+  for (const m of text.matchAll(PHONE)) {
+    if (!FICTIONAL_PHONE.some((re) => re.test(m[0]))) return m[0];
+  }
+  return null;
+}
+
+function findIban(text) {
+  return text.match(IBAN)?.[0] ?? null;
 }
 
 const input = readInput();
@@ -251,6 +279,22 @@ if (tool !== "Read") {
         HOOK,
         `${rel} is a data file and ${email} is not on a reserved test domain; it could be a real person (ADR 0005).`,
         "use invented records with addresses at example.test, for example ada@example.test.",
+      );
+    }
+    const phone = findPhone(text);
+    if (phone) {
+      block(
+        HOOK,
+        `${rel} is a data, tests or specs file and ${phone} is not in a reserved fictional range; it could be a real person's number (ADR 0005).`,
+        "use a number from a range reserved for fiction: UK 07700 900000-900999 or 020 7946 0000-0999 (+44 forms too), or North American 555-0100 to 555-0199.",
+      );
+    }
+    const iban = findIban(text);
+    if (iban) {
+      block(
+        HOOK,
+        `${rel} is a data, tests or specs file and contains what looks like an IBAN (${iban}); it could be a real account (ADR 0005).`,
+        "leave bank details out of invented records. If a test needs an IBAN-shaped value, ask the owner of .gitleaks.toml for a narrow, commented allowlist entry for that one value.",
       );
     }
   }

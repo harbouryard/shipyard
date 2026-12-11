@@ -21,7 +21,28 @@ dev = [
 target-version = "py314"
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP"]
+select = ["E", "F", "I", "B", "UP", "TID251"]
+
+# agent-api calls no external system directly (agent-api/README.md, review
+# 2026-12-10 B-8): the model provider only through model_client.py, everything
+# else through a tool in tools/ with a risk tier. The ban judges the service's
+# own code; scripts/tests/test_agent_api_network.py pins the scope, and
+# agent-api/tests/reference/test_no_direct_network.py checks a run makes no
+# outbound connection.
+[tool.ruff.lint.per-file-ignores]
+"!agent-api/src/**" = ["TID251"]
+"agent-api/src/shipyard_agent_api/reference/model_client.py" = ["TID251"]
+
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"anthropic".msg = "Only model_client.py calls the model provider."
+"httpx".msg = "agent-api calls no external system directly: add a tool in tools/ with a risk tier."
+"requests".msg = "agent-api calls no external system directly: add a tool in tools/ with a risk tier."
+"aiohttp".msg = "agent-api calls no external system directly: add a tool in tools/ with a risk tier."
+"urllib3".msg = "agent-api calls no external system directly: add a tool in tools/ with a risk tier."
+"urllib.request".msg = "agent-api calls no external system directly: add a tool in tools/ with a risk tier."
+"http.client".msg = "agent-api calls no external system directly: add a tool in tools/ with a risk tier."
+"smtplib".msg = "agent-api calls no external system directly: add a tool in tools/ with a risk tier."
+"socket".msg = "agent-api calls no external system directly: add a tool in tools/ with a risk tier."
 
 [tool.mypy]
 strict = true
