@@ -1,0 +1,67 @@
+{
+  "_comment": "Invented GitHub API responses (ADR 0005) for a repo with every control on: last-push approval required on main, and example-agent has write access and belongs to no CODEOWNERS team. Keys are API paths without query strings; null means HTTP 404.",
+  "repos/example-org/example-repo": {
+    "full_name": "example-org/example-repo",
+    "default_branch": "main",
+    "private": false,
+    "license": {"key": "apache-2.0", "name": "Apache License 2.0", "spdx_id": "Apache-2.0"},
+    "security_and_analysis": {
+      "secret_scanning": {"status": "enabled"},
+      "secret_scanning_push_protection": {"status": "enabled"},
+      "secret_scanning_validity_checks": {"status": "enabled"},
+      "secret_scanning_non_provider_patterns": {"status": "disabled"}
+    }
+  },
+  "repos/example-org/example-repo/rulesets": [
+    {
+      "id": 101,
+      "name": "release tags",
+      "target": "tag",
+      "source_type": "Repository",
+      "source": "example-org/example-repo",
+      "enforcement": "active"
+    }
+  ],
+  "repos/example-org/example-repo/rulesets/101": {
+    "id": 101,
+    "name": "release tags",
+    "target": "tag",
+    "source_type": "Repository",
+    "source": "example-org/example-repo",
+    "enforcement": "active",
+    "bypass_actors": [],
+    "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
+    "rules": [{"type": "update"}, {"type": "deletion"}]
+  },
+  "repos/example-org/example-repo/private-vulnerability-reporting": {"enabled": true},
+  "repos/example-org/example-repo/contents/SECURITY.md": {
+    "type": "file",
+    "name": "SECURITY.md",
+    "path": "SECURITY.md"
+  },
+  "repos/example-org/example-repo/git/ref/tags/v0.1.0": {
+    "ref": "refs/tags/v0.1.0",
+    "object": {"type": "commit", "sha": "1111111111111111111111111111111111111111"}
+  },
+  "repos/example-org/example-repo/branches/main/protection": {
+    "required_pull_request_reviews": {
+      "dismiss_stale_reviews": true,
+      "require_code_owner_reviews": true,
+      "required_approving_review_count": 1,
+      "require_last_push_approval": true
+    },
+    "enforce_admins": {"enabled": true},
+    "allow_force_pushes": {"enabled": false},
+    "allow_deletions": {"enabled": false}
+  },
+  "repos/example-org/example-repo/contents/.github/CODEOWNERS": {
+    "type": "file",
+    "path": ".github/CODEOWNERS",
+    "encoding": "base64",
+    "content": "IyBJbnZlbnRlZCBDT0RFT1dORVJTIGZvciB0aGUgc2V0dGluZ3MgZml4dHVyZXMuCiogICAgICAgICAgICAgICAgIEBleGFtcGxlLW9yZy9tYWludGFpbmVycwovLmdpdGhvb2tzLyAgICAgICBAZXhhbXBsZS1vcmcvc2VjdXJpdHkKL2RvY3MvICAgICAgICAgICAgQGV4YW1wbGUtb3JnL2RvY3Mtb3duZXJzCg=="
+  },
+  "orgs/example-org/teams/maintainers/memberships/example-agent": null,
+  "orgs/example-org/teams/security/memberships/example-agent": null,
+  "orgs/example-org/teams/docs-owners/memberships/example-agent": null,
+  "repos/example-org/example-repo/collaborators/example-agent/permission": {"permission": "write", "role_name": "write", "user": {"login": "example-agent"}}
+}

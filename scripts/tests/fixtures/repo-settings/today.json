@@ -1,0 +1,43 @@
+{
+  "_comment": "Invented GitHub API responses (ADR 0005) shaped like the review's evidence for B-1, A-18, A-21 and F-3: every control off, and the agent (example-agent) is a repo admin in every CODEOWNERS team. Keys are API paths without query strings; null means HTTP 404.",
+  "repos/example-org/example-repo": {
+    "full_name": "example-org/example-repo",
+    "default_branch": "main",
+    "private": false,
+    "license": null,
+    "security_and_analysis": {
+      "secret_scanning": {"status": "disabled"},
+      "secret_scanning_push_protection": {"status": "disabled"},
+      "secret_scanning_validity_checks": {"status": "disabled"},
+      "secret_scanning_non_provider_patterns": {"status": "disabled"}
+    }
+  },
+  "repos/example-org/example-repo/rulesets": [],
+  "repos/example-org/example-repo/private-vulnerability-reporting": {"enabled": false},
+  "repos/example-org/example-repo/contents/SECURITY.md": null,
+  "repos/example-org/example-repo/git/ref/tags/v0.1.0": {
+    "ref": "refs/tags/v0.1.0",
+    "object": {"type": "commit", "sha": "1111111111111111111111111111111111111111"}
+  },
+  "repos/example-org/example-repo/branches/main/protection": {
+    "required_pull_request_reviews": {
+      "dismiss_stale_reviews": true,
+      "require_code_owner_reviews": true,
+      "required_approving_review_count": 1,
+      "require_last_push_approval": false
+    },
+    "enforce_admins": {"enabled": true},
+    "allow_force_pushes": {"enabled": false},
+    "allow_deletions": {"enabled": false}
+  },
+  "repos/example-org/example-repo/contents/.github/CODEOWNERS": {
+    "type": "file",
+    "path": ".github/CODEOWNERS",
+    "encoding": "base64",
+    "content": "IyBJbnZlbnRlZCBDT0RFT1dORVJTIGZvciB0aGUgc2V0dGluZ3MgZml4dHVyZXMuCiogICAgICAgICAgICAgICAgIEBleGFtcGxlLW9yZy9tYWludGFpbmVycwovLmdpdGhvb2tzLyAgICAgICBAZXhhbXBsZS1vcmcvc2VjdXJpdHkKL2RvY3MvICAgICAgICAgICAgQGV4YW1wbGUtb3JnL2RvY3Mtb3duZXJzCg=="
+  },
+  "orgs/example-org/teams/maintainers/memberships/example-agent": {"state": "active", "role": "member"},
+  "orgs/example-org/teams/security/memberships/example-agent": {"state": "active", "role": "member"},
+  "orgs/example-org/teams/docs-owners/memberships/example-agent": {"state": "active", "role": "member"},
+  "repos/example-org/example-repo/collaborators/example-agent/permission": {"permission": "admin", "role_name": "admin", "user": {"login": "example-agent"}}
+}
