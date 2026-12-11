@@ -64,7 +64,9 @@ GLOBAL_FILES = {
     "tsconfig.base.json",
     "uv.lock",
 }
-GLOBAL_DIRS = ("scripts/", ".github/workflows/")
+# The agent hooks and git hooks are judged by scripts/tests, so a change to
+# them runs every package's verify, like a change to scripts/.
+GLOBAL_DIRS = ("scripts/", ".github/workflows/", ".claude/hooks/", ".githooks/")
 
 Command = list[str]
 
