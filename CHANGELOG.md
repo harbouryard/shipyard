@@ -46,11 +46,51 @@ routine steps for any release that touches a manifest are:
     make contracts                   # if platform models changed
     make ci
 
-## Unreleased
+## 0.2.0 - 2026-12-11
 
-**Breaking:** the `## Project` contract in every `CLAUDE.md` changes (Known
-mistakes moves into it), evals reference cases become project-owned, and
-`copier copy` and `copier update` need `--trust`. See the migration notes.
+**Security:** in `v0.1.0`, anyone who could reach the agent API could approve
+a tool call, because the approval endpoint did not authenticate the caller.
+Every project made from `v0.1.0` should update to this release (ADR 0009).
+
+**Breaking:**
+
+- The agent API now requires authentication.
+- Approving an irreversible call now takes a second, confirming request.
+- The `## Project` contract in every `CLAUDE.md` changes: Known mistakes moves
+  into it.
+- Evals reference cases become project-owned.
+- `copier copy` and `copier update` need `--trust`.
+
+See the migration notes.
+
+### Security
+
+- **Breaking:** every agent API route except `/healthz` requires an
+  authenticated caller (`platform/auth.py`, `require_principal`). Without
+  credentials a request gets 401. A project plugs in its own `Authenticator`
+  through `create_app`. The reference uses `DevTokenAuthenticator`, which
+  reads `<token>=<principal>` pairs from `SHIPYARD_REFERENCE_DEV_TOKENS` and
+  refuses everyone when that variable is unset.
+- The server stamps `ApprovalDecided.decided_by` and `decided_at` from the
+  authenticated caller and its own clock. The client never sends them.
+- `ApprovalDecision.approved` accepts only a JSON boolean: `"yes"` or `1` gets
+  a 422.
+- **Breaking:** approving an irreversible call takes two requests. The first
+  returns `ApprovalAccepted.confirmation_token` and `expires_at`, and nothing
+  runs yet. The call runs only after the same approver sends the decision
+  again with that token (`ApprovalDecided.confirmed_at`).
+- The tool hook and `send_notice` check the journaled decision, not the
+  route. A decision without an approver, or an irreversible one without a
+  confirmation, is never dispatched. `test_approval_auth.py` runs with no
+  `xfail`.
+- `pr rules` and the `protect-evals-on-fix` hook treat Markdown under a
+  `fixtures/` folder as judged code. A pull request can no longer change an
+  injection fixture and the eval that judges it together.
+- `scripts/check_repo_settings.py` no longer judges secret scanning validity
+  checks, which need a GitHub Secret Protection licence (ADR 0009).
+  `.github/settings/validity-checks.json` is removed.
+- ADR 0009: the security prerequisites that must hold before any guardrail is
+  simplified.
 
 ### Added
 
@@ -142,8 +182,27 @@ mistakes moves into it), evals reference cases become project-owned, and
    the section.
 6. Nothing to do for eval cases: the ones you have stay as they are. From now
    on, read each release's migration notes for reference case changes.
-7. Run `make ci` locally; CI now runs the same target. Required checks do not
-   change.
+7. Run `make ci` locally; CI now runs the same target.
+8. Approval authentication:
+   - Run `make contracts` and commit `contracts/generated/` together with any
+     platform model you changed.
+   - Every client of the agent API sends `Authorization: Bearer <token>`. For
+     the reference stack, set `SHIPYARD_REFERENCE_DEV_TOKENS` for the agent
+     API, as `<token>=<principal>` pairs separated by commas. Set
+     `SHIPYARD_DEV_TOKEN` (one of those tokens) for the web dev server.
+     Keep real values in the secret manager (ADR 0008).
+   - A client that approves irreversible calls must send the decision a
+     second time with the returned `confirmation_token` before `expires_at`.
+     The reference web UI already does this.
+   - Before production, replace `DevTokenAuthenticator` with your own
+     `Authenticator`.
+9. In the repository's GitHub settings, an admin does the following
+   (ADR 0009):
+   - Allow `pull_request_target` in the Actions policy, so `pr rules` can
+     start.
+   - Give agents their own non-owner identity (`docs/agent-identity.md`).
+   - Run `scripts/check_repo_settings.py --required-checks --agent-login <bot>`
+     until it reports nothing off.
 
 ## 0.1.0 - 2026-12-10
 

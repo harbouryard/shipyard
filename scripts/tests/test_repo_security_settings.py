@@ -3,9 +3,9 @@
 Two kinds of test:
 
 - SECURITY.md and LICENSE are judged as committed files.
-- The GitHub settings (secret scanning, push protection, validity checks, the
-  v* tag ruleset, private vulnerability reporting, last-push approval on the
-  default branch, and the agent's identity) live on the server, so CI
+- The GitHub settings (secret scanning, push protection, the v* tag ruleset,
+  private vulnerability reporting, last-push approval on the default branch,
+  and the agent's identity) live on the server, so CI
   cannot read them: GITHUB_TOKEN has no admin scope. They are judged by
   scripts/check_repo_settings.py, which a reviewer runs with an admin token.
   These tests judge that script against invented API responses
@@ -65,7 +65,6 @@ PINS = {"v0.1.0": TAG_SHA}
 CONTROLS = {
     "secret_scanning",
     "push_protection",
-    "validity_checks",
     "tag_ruleset",
     "private_vulnerability_reporting",
     "license",
@@ -232,7 +231,7 @@ BYPASS_SHAPES: list[tuple[str, Callable[[Responses], None], set[str]]] = [
     (
         "token-not-admin",
         drop_security_and_analysis,
-        {"secret_scanning", "push_protection", "validity_checks"},
+        {"secret_scanning", "push_protection"},
     ),
     (
         "scanning-off-push-protection-on",
@@ -243,11 +242,6 @@ BYPASS_SHAPES: list[tuple[str, Callable[[Responses], None], set[str]]] = [
         "push-protection-off",
         set_security("secret_scanning_push_protection", "disabled"),
         {"push_protection"},
-    ),
-    (
-        "validity-checks-off",
-        set_security("secret_scanning_validity_checks", "disabled"),
-        {"validity_checks"},
     ),
     ("license-undetected", set_license(None), {"license"}),
     (

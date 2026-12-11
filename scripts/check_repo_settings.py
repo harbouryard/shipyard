@@ -9,7 +9,8 @@ Reads, never writes. Run it with an admin token (`gh auth status`): a token
 without admin scope cannot see some of these settings, and an unreadable
 setting fails. It judges what GitHub enforces and shows, not how it was set:
 
-- secret scanning, push protection and validity checks report "enabled";
+- secret scanning and push protection report "enabled" (validity checks are
+  not judged: they need a GitHub Secret Protection licence, ADR 0009);
 - for each of `update` and `deletion`, an active tag ruleset with no bypass
   actors carries that rule and matches every v* tag (probed with
   refs/tags/v0.1.0 and refs/tags/v99.0.0, after its exclude patterns);
@@ -51,7 +52,6 @@ Run = Callable[[str], Any]
 SCANNING_CONTROLS = (
     ("secret_scanning", "secret_scanning"),
     ("push_protection", "secret_scanning_push_protection"),
-    ("validity_checks", "secret_scanning_validity_checks"),
 )
 TAG_PROBES = ("refs/tags/v0.1.0", "refs/tags/v99.0.0")
 TAG_RULES = ("update", "deletion")
