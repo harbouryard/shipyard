@@ -1,0 +1,21 @@
+{
+  "_comment": "Invented GitHub API responses (ADR 0005) shaped like the review's evidence for B-1, A-21 and F-3: every control off. Keys are API paths without query strings; null means HTTP 404.",
+  "repos/example-org/example-repo": {
+    "full_name": "example-org/example-repo",
+    "private": false,
+    "license": null,
+    "security_and_analysis": {
+      "secret_scanning": {"status": "disabled"},
+      "secret_scanning_push_protection": {"status": "disabled"},
+      "secret_scanning_validity_checks": {"status": "disabled"},
+      "secret_scanning_non_provider_patterns": {"status": "disabled"}
+    }
+  },
+  "repos/example-org/example-repo/rulesets": [],
+  "repos/example-org/example-repo/private-vulnerability-reporting": {"enabled": false},
+  "repos/example-org/example-repo/contents/SECURITY.md": null,
+  "repos/example-org/example-repo/git/ref/tags/v0.1.0": {
+    "ref": "refs/tags/v0.1.0",
+    "object": {"type": "commit", "sha": "1111111111111111111111111111111111111111"}
+  }
+}
