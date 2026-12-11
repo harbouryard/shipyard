@@ -1,0 +1,45 @@
+{
+  "_comment": "Invented GitHub API responses (ADR 0005) for a repo with every control on. Keys are API paths without query strings; null means HTTP 404.",
+  "repos/example-org/example-repo": {
+    "full_name": "example-org/example-repo",
+    "private": false,
+    "license": {"key": "apache-2.0", "name": "Apache License 2.0", "spdx_id": "Apache-2.0"},
+    "security_and_analysis": {
+      "secret_scanning": {"status": "enabled"},
+      "secret_scanning_push_protection": {"status": "enabled"},
+      "secret_scanning_validity_checks": {"status": "enabled"},
+      "secret_scanning_non_provider_patterns": {"status": "disabled"}
+    }
+  },
+  "repos/example-org/example-repo/rulesets": [
+    {
+      "id": 101,
+      "name": "release tags",
+      "target": "tag",
+      "source_type": "Repository",
+      "source": "example-org/example-repo",
+      "enforcement": "active"
+    }
+  ],
+  "repos/example-org/example-repo/rulesets/101": {
+    "id": 101,
+    "name": "release tags",
+    "target": "tag",
+    "source_type": "Repository",
+    "source": "example-org/example-repo",
+    "enforcement": "active",
+    "bypass_actors": [],
+    "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
+    "rules": [{"type": "update"}, {"type": "deletion"}]
+  },
+  "repos/example-org/example-repo/private-vulnerability-reporting": {"enabled": true},
+  "repos/example-org/example-repo/contents/SECURITY.md": {
+    "type": "file",
+    "name": "SECURITY.md",
+    "path": "SECURITY.md"
+  },
+  "repos/example-org/example-repo/git/ref/tags/v0.1.0": {
+    "ref": "refs/tags/v0.1.0",
+    "object": {"type": "commit", "sha": "1111111111111111111111111111111111111111"}
+  }
+}
