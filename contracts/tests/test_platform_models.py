@@ -60,13 +60,14 @@ def finished_run() -> RunRecord:
     )
 
 
-def test_registry_holds_the_six_platform_contracts_and_no_domain_yet() -> None:
+def test_registry_holds_the_seven_platform_contracts_and_no_domain_yet() -> None:
     names = [m.__name__ for m in MODELS]
     assert names == [
         "ToolSpec",
         "ToolCall",
         "ApprovalRequest",
         "ApprovalDecision",
+        "ApprovalAccepted",
         "AgentEvent",
         "RunRecord",
     ]

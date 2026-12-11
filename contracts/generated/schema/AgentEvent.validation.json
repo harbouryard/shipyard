@@ -2,7 +2,46 @@
   "$defs": {
     "ApprovalDecided": {
       "additionalProperties": false,
+      "description": "A final decision, recorded by the server. For an approved irreversible\ncall it is appended only once the approver has confirmed.\n\nThe stamps are nullable so journals written before they existed still\nload; before_tool_call refuses to dispatch on a decision without them.",
       "properties": {
+        "confirmed_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confirmed At"
+        },
+        "decided_at": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decided At"
+        },
+        "decided_by": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Decided By"
+        },
         "decision": {
           "$ref": "#/$defs/ApprovalDecision"
         },
@@ -32,11 +71,23 @@
     },
     "ApprovalDecision": {
       "additionalProperties": false,
-      "description": "A human's answer to an ApprovalRequest.",
+      "description": "A human's answer to an ApprovalRequest, as the client sends it.\n\nWho decided and when are never part of it: the server stamps them on\nApprovalDecided from the authenticated caller and its own clock.",
       "properties": {
         "approved": {
           "title": "Approved",
           "type": "boolean"
+        },
+        "confirmation_token": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Confirmation Token"
         },
         "request_id": {
           "title": "Request Id",

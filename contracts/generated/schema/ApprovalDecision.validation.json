@@ -1,10 +1,22 @@
 {
   "additionalProperties": false,
-  "description": "A human's answer to an ApprovalRequest.",
+  "description": "A human's answer to an ApprovalRequest, as the client sends it.\n\nWho decided and when are never part of it: the server stamps them on\nApprovalDecided from the authenticated caller and its own clock.",
   "properties": {
     "approved": {
       "title": "Approved",
       "type": "boolean"
+    },
+    "confirmation_token": {
+      "anyOf": [
+        {
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "title": "Confirmation Token"
     },
     "request_id": {
       "title": "Request Id",
