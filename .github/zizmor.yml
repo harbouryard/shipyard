@@ -1,0 +1,9 @@
+# zizmor (pinned in pyproject.toml, run in verify preflight) audits
+# .github/workflows. Every action, first-party ones included, must be pinned
+# to a full commit SHA (review F-1); the default policy would accept a tag for
+# actions/*.
+rules:
+  unpinned-uses:
+    config:
+      policies:
+        "*": hash-pin
