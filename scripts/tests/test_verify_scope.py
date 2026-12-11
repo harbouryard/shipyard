@@ -63,13 +63,11 @@ def test_path_filters_include_the_hooks() -> None:
         assert ".claude/hooks/**" in globs, job
 
 
-@pytest.mark.xfail(strict=True, reason="A-7: verify does not lint .claude/hooks")
 @pytest.mark.parametrize("pkgs", [ALL, PY_ONLY], ids=["all", "python-only"])
 def test_verify_lints_the_hooks(pkgs: list[object]) -> None:
     assert mentions(stage(pkgs, "lint"), "biome", ".claude/hooks")
 
 
-@pytest.mark.xfail(strict=True, reason="A-7: biome.json does not include the hooks")
 def test_biome_includes_the_hooks() -> None:
     config = json.loads((ROOT / "biome.json").read_text(encoding="utf-8"))
     assert ".claude/hooks/**" in config["files"]["includes"]
@@ -78,7 +76,6 @@ def test_biome_includes_the_hooks() -> None:
 # --- A-12: evals/ and .github/*.py --------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, reason="A-12: verify skips evals/ and .github/*.py")
 @pytest.mark.parametrize(
     ("label", "tool"),
     [("format check", "ruff"), ("lint", "ruff"), ("type check", "mypy")],
@@ -88,7 +85,6 @@ def test_python_stages_cover(label: str, tool: str, target: str) -> None:
     assert mentions(stage(ALL, label), tool, target)
 
 
-@pytest.mark.xfail(strict=True, reason="A-12: a change there selects no package")
 @pytest.mark.parametrize(
     "path", ["evals/reference/test_reference_evals.py", ".github/template_check.py"]
 )
@@ -96,7 +92,6 @@ def test_a_change_selects_every_package(path: str) -> None:
     assert verify.select([path]) == ALL
 
 
-@pytest.mark.xfail(strict=True, reason="A-12: CI path filters miss them")
 @pytest.mark.parametrize("glob", ["evals/**", ".github/*.py"])
 def test_path_filters_include(glob: str) -> None:
     for job, globs in verify.filters().items():

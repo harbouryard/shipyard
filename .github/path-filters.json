@@ -16,7 +16,9 @@
     "scripts/**",
     ".github/workflows/**",
     ".claude/hooks/**",
-    ".githooks/**"
+    ".githooks/**",
+    "evals/**",
+    ".github/*.py"
   ],
   "web": [
     "contracts/**",
@@ -36,7 +38,9 @@
     "scripts/**",
     ".github/workflows/**",
     ".claude/hooks/**",
-    ".githooks/**"
+    ".githooks/**",
+    "evals/**",
+    ".github/*.py"
   ],
   "contracts": [
     "contracts/**",
@@ -55,7 +59,9 @@
     "scripts/**",
     ".github/workflows/**",
     ".claude/hooks/**",
-    ".githooks/**"
+    ".githooks/**",
+    "evals/**",
+    ".github/*.py"
   ],
   "tools": [
     "contracts/**",
@@ -75,7 +81,9 @@
     "scripts/**",
     ".github/workflows/**",
     ".claude/hooks/**",
-    ".githooks/**"
+    ".githooks/**",
+    "evals/**",
+    ".github/*.py"
   ],
   "agent-api": [
     "agent-api/**",
@@ -96,6 +104,8 @@
     "scripts/**",
     ".github/workflows/**",
     ".claude/hooks/**",
-    ".githooks/**"
+    ".githooks/**",
+    "evals/**",
+    ".github/*.py"
   ]
 }

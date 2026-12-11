@@ -165,7 +165,7 @@ function checkPush(args, cwd) {
   }
   for (const spec of refspecs) {
     if (spec.dynamic) block(HOOK, "a refspec of this push is only known when it runs, so it could be the default branch.", "spell the destination branch literally.");
-    let s = spec.text.replace(/^\+/, "");
+    const s = spec.text.replace(/^\+/, "");
     let dst = s.includes(":") ? s.slice(s.lastIndexOf(":") + 1) : s;
     if (!s.includes(":") && !deleting && (dst === "HEAD" || dst === "@")) dst = current() || dst;
     if (dst && isProtected(dst)) {

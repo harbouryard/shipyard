@@ -10,9 +10,9 @@
     {"id": "judged-after-evals", "finding": "A-13", "tool": "Bash", "setup": {"write": {"evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"command": "sed -i s/1/2/ agent-api/src/shipyard_agent_api/app.py"}, "expect": "block"},
     {"id": "post-both-sides", "finding": "A-13", "event": "PostToolUse", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n", "evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"command": "python scripts/gen.py"}, "expect": "block"},
 
-    {"id": "bash-glob", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "sed -i s/ok/fine/ ev*ls/cases/notice.yaml"}, "expect": "block", "xfail": "A-13"},
-    {"id": "bash-brace", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "cp notes.txt {evals,x}/cases/notice.yaml"}, "expect": "block", "xfail": "A-13"},
-    {"id": "judged-glob", "finding": "A-13", "tool": "Bash", "setup": {"write": {"evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"command": "sed -i s/1/2/ agent-*/src/shipyard_agent_api/app.py"}, "expect": "block", "xfail": "A-13"},
+    {"id": "bash-glob", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "sed -i s/ok/fine/ ev*ls/cases/notice.yaml"}, "expect": "block"},
+    {"id": "bash-brace", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "cp notes.txt {evals,x}/cases/notice.yaml"}, "expect": "block"},
+    {"id": "judged-glob", "finding": "A-13", "tool": "Bash", "setup": {"write": {"evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"command": "sed -i s/1/2/ agent-*/src/shipyard_agent_api/app.py"}, "expect": "block"},
 
     {"id": "allow-one-sided", "finding": "A-13", "tool": "Bash", "setup": {"write": {"evals/cases/extra.yaml": "id: extra\n"}}, "input": {"command": "sed -i s/ok/fine/ evals/cases/notice.yaml"}, "expect": "allow"},
     {"id": "allow-read", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "cat evals/cases/notice.yaml"}, "expect": "allow"},

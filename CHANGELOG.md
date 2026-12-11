@@ -64,6 +64,11 @@ routine steps for any release that touches a manifest are:
 - `.github/platform-owners`, a new **project-owned** file: the GitHub logins
   whose label counts. `copier copy` writes the template's logins and
   `copier update` never touches the file.
+- `node --test` fixtures for every hook in `.claude/hooks/tests/`: the review's
+  bypass payloads must be blocked and an allowed call must pass, in a sandbox
+  repo, with the hook registered in `.claude/settings.json`. `make verify`
+  runs them in preflight and lints the hooks with biome, so a broken hook
+  fails the gate.
 
 ### Changed
 
@@ -76,6 +81,18 @@ routine steps for any release that touches a manifest are:
   paths in lower case, and after each shell command reports a branch that now
   changes both `evals/` and judged code.
 - `.claude/settings.local.json` is gitignored.
+- The `protect-generated` hook reads shell commands the way the shell runs
+  them (interpreters such as `python -c`, PowerShell aliases such as `sc`,
+  globs, braces, variables, `cd`) and compares paths in any case, following
+  symlinks. After each shell command it runs the contracts drift check when
+  the branch changes `generated/`, so a hand edit is reported however it was
+  made. `tool-risk-tier` and `protect-evals-on-fix` share the same reading of
+  shell commands. An interpreter's code that merely mentions a `generated/`
+  path (in a string, say) now counts as a write: use the Edit tool for such
+  text.
+- `make verify` also formats, lints and type-checks `evals/` and
+  `.github/*.py`, and a change there selects every package.
+- Hook matchers no longer name `MultiEdit`, which matches no tool.
 
 ### Migration notes
 
@@ -85,6 +102,10 @@ routine steps for any release that touches a manifest are:
    line. `copier update` does not write project-owned files, so it is missing
    until you add it. Until then no label can approve a hook or settings change.
 3. In branch protection for main, add `pr rules` to the required checks.
+4. On a branch that changes `contracts/generated/`, the first Bash or
+   PowerShell call after each change to `contracts/` waits a few seconds for
+   the drift check. Run `make setup` first so the check finds the project's
+   Python; without it the hook reports that it could not check.
 
 ## 0.1.0 - 2026-12-10
 

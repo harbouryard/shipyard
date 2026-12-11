@@ -7,7 +7,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { expectFailure, HOOKS_DIR, settings } from "./harness.mjs";
+import { HOOKS_DIR, settings } from "./harness.mjs";
 
 // Tool names a hook matcher may use. MultiEdit is not one: Claude Code
 // reports "MultiEdit matches no known tool" (N-5).
@@ -57,12 +57,10 @@ test("every hook file is registered [A-7]", () => {
   for (const hook of hooks) assert.ok(registered.has(hook), `${hook} is in .claude/hooks but never runs`);
 });
 
-test("every matcher names a known tool [N-5] (xfail N-5)", () => {
-  expectFailure("N-5", () => {
-    for (const entry of entries()) {
-      for (const tool of String(entry.matcher || "").split("|")) {
-        assert.ok(KNOWN_TOOLS.has(tool) || tool.startsWith("mcp__"), `${entry.event} matcher names ${tool}, which is no tool`);
-      }
+test("every matcher names a known tool [N-5]", () => {
+  for (const entry of entries()) {
+    for (const tool of String(entry.matcher || "").split("|")) {
+      assert.ok(KNOWN_TOOLS.has(tool) || tool.startsWith("mcp__"), `${entry.event} matcher names ${tool}, which is no tool`);
     }
-  });
+  }
 });
