@@ -50,4 +50,9 @@ files = ["scripts", "agent-api/src", "agent-api/tests", "contracts/src", "contra
 
 [tool.pytest.ini_options]
 testpaths = ["agent-api/tests", "contracts/tests", "tools/tests", "scripts/tests", "evals"]
-addopts = ["--import-mode=importlib", "--strict-markers"]
+# template_render tests run Copier (network, slow), so verify deselects them;
+# the template self-test runs them with `-m template_render`, which wins.
+addopts = ["--import-mode=importlib", "--strict-markers", "-m", "not template_render"]
+markers = [
+    "template_render: renders the template with Copier; run by the template self-test",
+]

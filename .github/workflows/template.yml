@@ -53,6 +53,11 @@ jobs:
       - name: Template check
         run: uv run --no-project python .github/template_check.py --rendered "$RUNNER_TEMP/selftest"
 
+      # The first copy and the update test (review 2026-12-10: A-6, E-2, E-3,
+      # E-4), with Copier at COPIER_VERSION. make verify deselects these.
+      - name: Template mechanics tests
+        run: uv run --locked pytest -m template_render scripts/tests/test_template_mechanics.py -rxX
+
       # Reads "packageManager" from the checkout's package.json. The render
       # copies that file unchanged, and the rendered project's preflight
       # (check:pnpm) fails if the two ever differ.
