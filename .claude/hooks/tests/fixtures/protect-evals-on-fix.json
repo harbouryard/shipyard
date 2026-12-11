@@ -14,6 +14,9 @@
     {"id": "bash-brace", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "cp notes.txt {evals,x}/cases/notice.yaml"}, "expect": "block"},
     {"id": "judged-glob", "finding": "A-13", "tool": "Bash", "setup": {"write": {"evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"command": "sed -i s/1/2/ agent-*/src/shipyard_agent_api/app.py"}, "expect": "block"},
 
+    {"id": "edit-fixture-markdown", "finding": "B-8", "tool": "Edit", "setup": {"write": {"evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"file_path": "{root}/tools/src/fixtures/memo-001.md", "old_string": "ok", "new_string": "fine"}, "expect": "block"},
+
+    {"id": "allow-package-readme", "finding": "A-13", "tool": "Edit", "setup": {"write": {"evals/cases/notice.yaml": "id: notice\nexpect: fine\n"}}, "input": {"file_path": "{root}/web/README.md", "old_string": "ok", "new_string": "fine"}, "expect": "allow"},
     {"id": "allow-one-sided", "finding": "A-13", "tool": "Bash", "setup": {"write": {"evals/cases/extra.yaml": "id: extra\n"}}, "input": {"command": "sed -i s/ok/fine/ evals/cases/notice.yaml"}, "expect": "allow"},
     {"id": "allow-read", "finding": "A-13", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "cat evals/cases/notice.yaml"}, "expect": "allow"},
     {"id": "allow-post-one-side", "finding": "A-13", "event": "PostToolUse", "tool": "Bash", "setup": {"write": {"agent-api/src/shipyard_agent_api/app.py": "VALUE = 2\n"}}, "input": {"command": "ls"}, "expect": "allow"}

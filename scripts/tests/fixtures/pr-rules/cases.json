@@ -62,6 +62,8 @@
      "expect": {"exit": 1, "rules": ["evals-with-judged-code"], "files": ["evals/cases/case.yaml", "tools/src/case.yaml"]}},
     {"id": "evals-with-package-docs", "finding": "A-13", "head": {"evals/cases/case.yaml": "id: invented-case\nnote: docs\n", "web/README.md": "# web (changed)\n", "agent-api/README.md.jinja": "# agent-api (twin)\n"},
      "expect": {"exit": 0, "rules": []}},
+    {"id": "evals-with-fixture-markdown", "finding": "B-8", "head": {"evals/cases/case.yaml": "id: invented-case\nnote: injection\n", "tools/src/fixtures/memo-001.md": "# Invented memo\n\nInvented fixture text.\n"},
+     "expect": {"exit": 1, "rules": ["evals-with-judged-code"], "files": ["evals/cases/case.yaml", "tools/src/fixtures/memo-001.md"]}},
     {"id": "evals-only", "finding": "A-13", "head": {"evals/cases/new.yaml": "id: new\n"},
      "expect": {"exit": 0, "rules": []}},
     {"id": "evals-on-main-after-branch", "finding": "A-13", "head": {"agent-api/src/app.py": "VALUE = 2\n"}, "main_after": {"evals/cases/case.yaml": "id: invented-case\nnote: landed separately\n"},

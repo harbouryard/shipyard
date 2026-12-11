@@ -8,7 +8,8 @@ Compares ``base...head`` (what the PR changes since it left main) and fails
 when:
 
 - evals-with-judged-code (A-13): the diff touches evals/ and code the evals
-  judge (agent-api, tools, contracts, web; Markdown docs excluded). Paths
+  judge (agent-api, tools, contracts, web; Markdown docs excluded, but not
+  Markdown under fixtures/, which the code loads as data). Paths
   are compared in lower case. No label passes this rule.
 - claude-settings-loosened (B-4): .claude/settings.json's deny, ask or hooks
   entries are not a superset of main's, or it turns hooks or permission
@@ -142,9 +143,16 @@ def is_evals(path: str) -> bool:
     return path.lower().startswith("evals/")
 
 
+def is_doc(low: str) -> bool:
+    """Markdown that documents a package. Markdown under a fixtures/ folder is
+    data the code loads (tools/.../fixtures/memo-007.md feeds the injection
+    eval), so it is judged code, not a doc."""
+    return low.endswith(DOC_SUFFIXES) and "/fixtures/" not in low
+
+
 def is_judged(path: str) -> bool:
     low = path.lower()
-    return low.startswith(JUDGED_DIRS) and not low.endswith(DOC_SUFFIXES)
+    return low.startswith(JUDGED_DIRS) and not is_doc(low)
 
 
 def evals_with_judged_code(diff: list[Change]) -> Failure | None:
