@@ -60,6 +60,8 @@ TWINS: dict[str, tuple[tuple[str, str], ...]] = {
 TEMPLATE_ONLY = {
     "copier.yml",
     "CHANGELOG.md",
+    "LICENSE",
+    "SECURITY.md",
     ".github/workflows/template.yml",
     ".github/template_check.py",
     "{{ _copier_conf.answers_file }}.jinja",

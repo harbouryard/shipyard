@@ -311,7 +311,6 @@ MATCHING_VARIANTS: list[tuple[str, Callable[[Responses], None]]] = [
 # --- F-3: committed files --------------------------------------------------
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F-3: no SECURITY.md")
 def test_security_policy_present() -> None:
     policy = ROOT / "SECURITY.md"
     assert policy.is_file(), "no SECURITY.md at the repository root"
@@ -328,7 +327,6 @@ def test_security_policy_present() -> None:
     )
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="F-3: no LICENSE")
 def test_license_is_apache_2() -> None:
     license_file = ROOT / "LICENSE"
     assert license_file.is_file(), "no LICENSE at the repository root"
@@ -341,23 +339,14 @@ def test_license_is_apache_2() -> None:
 # --- B-1, A-21, F-3: the settings check -------------------------------------
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="B-1, A-21, F-3: no settings check"
-)
 def test_today_state_fails() -> None:
     assert check(responses("today"), PINS) == CONTROLS
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="B-1, A-21, F-3: no settings check"
-)
 def test_hardened_state_passes() -> None:
     assert check(responses("hardened"), PINS) == set()
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="B-1, A-21: no settings check"
-)
 @pytest.mark.parametrize(
     ("mutate", "expected"),
     [(m, e) for _, m, e in BYPASS_SHAPES],
@@ -371,7 +360,6 @@ def test_bypass_shapes_fail(
     assert check(data, PINS) == expected
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="A-21: no settings check")
 @pytest.mark.parametrize(
     "mutate", [m for _, m in MATCHING_VARIANTS], ids=[n for n, _ in MATCHING_VARIANTS]
 )
@@ -381,9 +369,6 @@ def test_matching_variants_pass(mutate: Callable[[Responses], None]) -> None:
     assert check(data, PINS) == set()
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="B-1, A-21, F-3: no settings check"
-)
 def test_cli_exit_codes() -> None:
     main = load_script().main
     pin = ["--pin-tag", f"v0.1.0={TAG_SHA}"]
@@ -391,9 +376,6 @@ def test_cli_exit_codes() -> None:
     assert main(["--repo", REPO, *pin], run=runner(responses("today"))) == 1
 
 
-@pytest.mark.xfail(
-    strict=True, raises=AssertionError, reason="B-1, A-21, F-3: no settings check"
-)
 def test_cli_fails_closed() -> None:
     main = load_script().main
 

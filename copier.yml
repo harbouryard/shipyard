@@ -41,6 +41,8 @@ _exclude:
   - .svn
   # Template-only.
   - CHANGELOG.md
+  - LICENSE
+  - SECURITY.md
   - .github/workflows/template.yml
   - .github/template_check.py
   # PROJECT_OWNED, during updates only. Both the old and the new render leave
