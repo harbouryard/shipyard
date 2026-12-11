@@ -43,6 +43,10 @@ _exclude:
   - CHANGELOG.md
   - LICENSE
   - SECURITY.md
+  # Tests that judge the template-only LICENSE and SECURITY.md.
+  - scripts/tests/test_repo_security_settings.py
+  - scripts/tests/fixtures/repo-settings/hardened.json
+  - scripts/tests/fixtures/repo-settings/today.json
   - .github/workflows/template.yml
   - .github/template_check.py
   # PROJECT_OWNED, during updates only. Both the old and the new render leave
