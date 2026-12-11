@@ -8,7 +8,11 @@
     · Lockfile is up to date, resolution step is skipped
     Done in 93ms using pnpm v12.28.0
 
-`make verify`: the only gate. CI runs this target and nothing else, so if it passes here it passes in CI.
+`make ci`: every check CI requires, in order: `verify` and `secrets` (below), `evals` (the eval cases) and `pr-rules` (the pr rules check, `scripts/pr_rules.py`). It stops at the first failure. Every CI workflow starts its checks through it, one part per job (`make ci CHECK=verify PACKAGE=web`), so if it passes here it passes in CI. Healthy output ends:
+
+    pr rules passed: 4 rule(s), 3 file(s) since 5da2948992eb
+
+`make verify`: the main part of `make ci`: preflight, format, lint, types, tests and contracts drift.
 Add `PACKAGE=web` (or `agent-api`, `tools`, `contracts`, `contracts/ts`) to check one package. Healthy:
 
     verify: all packages
@@ -49,8 +53,10 @@ Afterwards `git status` should show changes only under `contracts/generated/` fo
 - A change under `evals/` never goes in the same pull request as the code it judges.
 - Settings under `.claude/` may be tightened, never loosened: don't remove or relax a hook or a deny rule.
 
-## Known mistakes
-
 ## Project
 
 <!-- Filled by this project. Template updates never change this section. -->
+
+### Known mistakes
+
+<!-- One line per mistake an agent made here, and what to do instead. -->

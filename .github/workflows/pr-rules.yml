@@ -1,14 +1,17 @@
 # The `pr rules` required check (review 2026-12-10: A-13, B-4, B-8). Runs
 # scripts/pr_rules.py on what a pull request changes since it left main:
 # evals with the code they judge, loosened .claude settings, changed hooks
-# and edited accepted ADRs. `make verify` runs the same script with --local.
+# and edited accepted ADRs, through `make ci CHECK=pr-rules`. `make verify`
+# runs the same script with --local.
 #
-# pull_request_target on purpose: the workflow and the script come from the
-# base branch, so a pull request cannot edit the check that judges it. That
-# trigger is only safe because this job never runs anything from the PR: it
-# checks out the base, fetches the PR head as a git ref, and reads it with git
-# diff and git show. It holds no secrets and only read permissions. Keep it
-# that way: no checkout of the head, no build, no install, no script from it.
+# pull_request_target on purpose: the workflow, the Makefile and the script
+# come from the base branch, so a pull request cannot edit the check that
+# judges it. That trigger is only safe because this job never runs anything
+# from the PR: it checks out the base, fetches the PR head as a git ref, and
+# reads it with git diff and git show. The make target runs the stdlib-only
+# script with `uv run --no-project`, so nothing is installed. It holds no
+# secrets and only read permissions. Keep it that way: no checkout of the
+# head, no build, no install, no script from it.
 #
 # It runs again on every push and on every label change, so the
 # platform-approved label is judged against the current head.
@@ -70,11 +73,16 @@ jobs:
             --jq '[.check_suites[].created_at] | min // empty')"
           echo "pushed_at=${pushed:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}" >> "$GITHUB_OUTPUT"
           echo "label events: $(jq length "$RUNNER_TEMP/label-events.json"), head pushed at ${pushed:-unknown}"
+      # uv and the Python in .python-version only. No cache: a cache written
+      # by a pull_request_target run could be read by a later one.
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
       - name: pr rules
         env:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
           PUSHED_AT: ${{ steps.labels.outputs.pushed_at }}
         run: |
-          python3 scripts/pr_rules.py --base "$PR_BASE" --head "$PR_HEAD" \
-            --label-events "$RUNNER_TEMP/label-events.json" --pushed-at "$PUSHED_AT"
+          make ci CHECK=pr-rules BASE="$PR_BASE" PR_HEAD="$PR_HEAD" \
+            LABEL_EVENTS="$RUNNER_TEMP/label-events.json" PUSHED_AT="$PUSHED_AT"

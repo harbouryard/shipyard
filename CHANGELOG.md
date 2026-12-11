@@ -44,11 +44,23 @@ routine steps for any release that touches a manifest are:
 
     uv lock && pnpm install          # lockfiles are project-owned; relock them
     make contracts                   # if platform models changed
-    make verify
+    make ci
 
 ## Unreleased
 
+**Breaking:** the `## Project` contract in every `CLAUDE.md` changes (Known
+mistakes moves into it), evals reference cases become project-owned, and
+`copier copy` and `copier update` need `--trust`. See the migration notes.
+
 ### Added
+
+- `make ci`: every check CI requires, in order: `verify`, `evals`, `secrets`,
+  `pr-rules`. `CHECK=<one>` runs one part. Every workflow now starts its
+  checks through it (`make ci CHECK=verify PACKAGE=web`, `CHECK=evals`,
+  `CHECK=secrets RANGE=...`, `CHECK=pr-rules ...`), so a green `make ci` means
+  a green CI. The docs no longer call `make verify` the only gate.
+- A Copier task that runs `git init --initial-branch=main` on the first copy,
+  so `make setup` and `make ci` pass in a fresh project with no other step.
 
 - A `pr rules` check (`scripts/pr_rules.py`, `.github/workflows/pr-rules.yml`)
   that compares each pull request with main. It fails when the PR changes:
@@ -93,6 +105,23 @@ routine steps for any release that touches a manifest are:
 - `make verify` also formats, lints and type-checks `evals/` and
   `.github/*.py`, and a change there selects every package.
 - Hook matchers no longer name `MultiEdit`, which matches no tool.
+- **Breaking:** `## Known mistakes` moves from above `## Project` to
+  `### Known mistakes` inside it, in `CLAUDE.md`, `agent-api/CLAUDE.md` and
+  `web/CLAUDE.md`. The section is the project's now, so template updates no
+  longer conflict with its entries. The template check protects `## Project`
+  in every tracked `CLAUDE.md`, not only the root one.
+- **Breaking:** `evals/cases/reference/**` is project-owned after the first
+  copy: `copier update` never adds, changes or deletes an eval case. A future
+  change to a reference case comes as a migration note to apply in its own PR.
+- **Breaking:** the template uses a Copier task, so `copier copy` and
+  `copier update` need `--trust`. Without it Copier stops before writing.
+- `make setup` outside a git repository skips the git hooks and says how to
+  get them, instead of failing. The default `make secrets` passes with no
+  commits yet, and with no `main` scans every commit on HEAD instead of
+  stopping.
+- `make pr-rules` runs with `uv run --no-project` (the script is standard
+  library only) and takes `PR_HEAD`, `LABEL_EVENTS` and `PUSHED_AT` for the CI
+  form. The `pr rules` job installs uv for it, without a cache.
 
 ### Migration notes
 
@@ -106,6 +135,15 @@ routine steps for any release that touches a manifest are:
    PowerShell call after each change to `contracts/` waits a few seconds for
    the drift check. Run `make setup` first so the check finds the project's
    Python; without it the hook reports that it could not check.
+5. Run this update as `copier update --trust`. Expect one conflict in each
+   `CLAUDE.md` where your project wrote Known mistakes entries: keep the new
+   `### Known mistakes` heading under `## Project`, move your entries below it,
+   and delete the old `## Known mistakes` heading. Later updates do not touch
+   the section.
+6. Nothing to do for eval cases: the ones you have stay as they are. From now
+   on, read each release's migration notes for reference case changes.
+7. Run `make ci` locally; CI now runs the same target. Required checks do not
+   change.
 
 ## 0.1.0 - 2026-12-10
 
