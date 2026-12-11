@@ -43,20 +43,6 @@ CASES = json.loads(
 SETTINGS = ROOT / ".claude" / "settings.json"
 HOOK_COMMAND = re.compile(r'^node "\$CLAUDE_PROJECT_DIR/(?P<script>[^"]+)"$')
 
-# What the hook and gitleaks caught before B-7: emails in these folders only.
-EMAIL_SCOPE_TODAY = re.compile(r"^(?:evals|lessons|ops)/|(?:^|/)fixtures/")
-
-
-def today(kind: str, path: str) -> bool:
-    return kind == "email" and bool(EMAIL_SCOPE_TODAY.search(path))
-
-
-B7 = pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="B-7: phone numbers, IBANs and tests/ and specs/ are not covered",
-)
-
 
 def value(case: dict[str, Any]) -> str:
     return str(case["text"]).replace("~", "")
@@ -81,14 +67,12 @@ def matrix() -> Iterator[tuple[str, dict[str, Any], bool]]:
 def params() -> list[Any]:
     out = []
     for path, case, block in matrix():
-        marks = [B7] if block and not today(case["kind"], path) else []
         out.append(
             pytest.param(
                 path,
                 case,
                 block,
                 id=f"{path}:{'block' if block else 'allow'}",
-                marks=marks,
             )
         )
     return out

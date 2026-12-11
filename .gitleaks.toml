@@ -11,16 +11,48 @@ title = "shipyard"
 [extend]
 useDefault = true
 
-# Mirrors the Claude no-secrets hook: data folders hold synthetic records only,
-# so every email address there must be on a reserved test domain (ADR 0005).
+# Personal data (ADR 0005, review 2026-12-10 B-7). Mirrors the Claude
+# no-secrets hook, which uses the same patterns and the same scope: data
+# folders (evals, lessons, ops, any fixtures/), any tests/ folder and specs/
+# hold invented records only. scripts/tests/test_data_policy.py runs one table
+# of values through both layers, so they cannot drift apart.
+
+# Every email address there must be on a reserved test domain.
 [[rules]]
 id = "non-test-email-in-data"
-description = "Email address outside the reserved test domains in a data folder"
+description = "Email address outside the reserved test domains in a data, tests or specs folder"
 regex = '''[A-Za-z0-9._%+-]+@(?:[A-Za-z0-9-]+\.)+[A-Za-z]{2,}'''
-path = '''(?:^|/)(?:evals|lessons|ops)/|(?:^|/)fixtures/'''
+path = '''(?:^|/)(?:evals|lessons|ops|specs)/|(?:^|/)(?:fixtures|tests)/'''
 
 [[rules.allowlists]]
 regexTarget = "match"
 regexes = [
   '''@(?:[A-Za-z0-9-]+\.)*(?:example\.(?:test|com|org|net)|test|example|invalid|localhost)$''',
 ]
+
+# Phone numbers: international (+CC ...), UK-style national (0... with
+# separators, not inside a longer run of digit groups such as an account
+# number) and North American ((NPA) NXX-XXXX, NPA-NXX-XXXX).
+[[rules]]
+id = "phone-in-data"
+description = "Phone number outside the reserved fictional ranges in a data, tests or specs folder"
+regex = '''\+[1-9]\d{0,2}(?:[ .-]?\(?\d{1,5}\)?){2,6}\b|(?:^|[^0-9 ]|[^0-9] )0\d{2,4}[ -]\d{3,4}[ -]?\d{3,4}\b|\(\d{3}\) ?\d{3}[ .-]\d{4}\b|\b\d{3}[.-]\d{3}[.-]\d{4}\b'''
+path = '''(?:^|/)(?:evals|lessons|ops|specs)/|(?:^|/)(?:fixtures|tests)/'''
+
+[[rules.allowlists]]
+regexTarget = "match"
+regexes = [
+  # Ofcom's ranges reserved for drama, never assigned to anyone.
+  '''(?:\+44 ?|0)(?:20 ?7946 ?0|1\d1 ?496 ?0|1632 ?960|7700 ?900|28 ?9649 ?6|29 ?2018 ?0|808 ?157 ?0|909 ?879 ?0|3069 ?990)\d{3}$''',
+  # NANP 555-0100 to 555-0199, reserved for fiction.
+  '''555[ .-]?01\d\d$''',
+]
+
+# IBANs: an IBAN country code, two check digits, then 8 to 30 letters or
+# digits, with or without the usual spaces. There is no reserved test range:
+# a synthetic IBAN a test needs gets its own narrow, commented allowlist entry.
+[[rules]]
+id = "iban-in-data"
+description = "IBAN in a data, tests or specs folder"
+regex = '''\b(?:AD|AE|AL|AT|AZ|BA|BE|BG|BH|BI|BR|BY|CH|CR|CY|CZ|DE|DJ|DK|DO|EE|EG|ES|FI|FK|FO|FR|GB|GE|GI|GL|GR|GT|HR|HU|IE|IL|IQ|IS|IT|JO|KW|KZ|LB|LC|LI|LT|LU|LV|LY|MC|MD|ME|MK|MN|MR|MT|MU|NI|NL|NO|OM|PK|PL|PS|PT|QA|RO|RS|RU|SA|SC|SD|SE|SI|SK|SM|SO|ST|SV|TL|TN|TR|UA|VA|VG|XK|YE)\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?\b'''
+path = '''(?:^|/)(?:evals|lessons|ops|specs)/|(?:^|/)(?:fixtures|tests)/'''
