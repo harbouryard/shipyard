@@ -13,7 +13,9 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ],
   "web": [
     "contracts/**",
@@ -30,7 +32,9 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ],
   "contracts": [
     "contracts/**",
@@ -46,7 +50,9 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ],
   "tools": [
     "contracts/**",
@@ -63,7 +69,9 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ],
   "agent-api": [
     "agent-api/**",
@@ -81,6 +89,8 @@
     "tsconfig.base.json",
     "uv.lock",
     "scripts/**",
-    ".github/workflows/**"
+    ".github/workflows/**",
+    ".claude/hooks/**",
+    ".githooks/**"
   ]
 }

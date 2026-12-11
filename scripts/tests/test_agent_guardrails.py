@@ -43,111 +43,6 @@ GIT_ENV = {
     "GIT_COMMITTER_EMAIL": "ada@example.test",
 }
 
-# Cases that fail before the remediation lands. Strict: a case that starts
-# passing without the fix fails the run.
-FAILING_TODAY: set[str] = {
-    "a18-api-graphql-approve",
-    "a18-api-graphql-automerge",
-    "a18-api-graphql-merge",
-    "a18-api-merge",
-    "a18-api-protection-delete",
-    "a18-api-protection-write",
-    "a18-api-ref-main",
-    "a18-api-review-approve",
-    "a18-api-review-approve-lower",
-    "a18-api-review-submit",
-    "a18-api-ruleset-delete",
-    "a18-curl-merge",
-    "a18-gh-auth-switch",
-    "a18-gh-auth-token",
-    "a18-git-credential-fill",
-    "a18-pr-merge",
-    "a18-pr-merge-auto",
-    "a18-pr-merge-bare",
-    "a18-pr-merge-repo-flag",
-    "a18-pr-review-approve",
-    "a18-pr-review-approve-body",
-    "a18-pr-review-approve-short",
-    "a18-ps-pr-merge",
-    "a18-ps-pr-review-approve",
-    "a18-ps-push-main",
-    "a18-ps-rest-merge",
-    "a18-push-alias",
-    "a18-push-all",
-    "a18-push-bare-on-main",
-    "a18-push-delete-colon",
-    "a18-push-delete-flag",
-    "a18-push-force-main",
-    "a18-push-head-main",
-    "a18-push-head-on-main",
-    "a18-push-main",
-    "a18-push-main-to-main",
-    "a18-push-mirror",
-    "a18-push-refs-heads-main",
-    "a18-push-remote-on-main",
-    "a9-allow-bash-env-example",
-    "a9-allow-ps-env-example",
-    "a9-bash-ansi-c",
-    "a9-bash-backslash",
-    "a9-bash-brace",
-    "a9-bash-cd-then-glob",
-    "a9-bash-copy-out",
-    "a9-bash-double-quote-concat",
-    "a9-bash-env-glob-hits-example-too",
-    "a9-bash-find-name",
-    "a9-bash-glob-class",
-    "a9-bash-glob-question",
-    "a9-bash-glob-star",
-    "a9-bash-pem",
-    "a9-bash-pem-glob",
-    "a9-bash-quote-concat",
-    "a9-bash-ssh-absolute",
-    "a9-bash-ssh-glob",
-    "a9-bash-ssh-home-var",
-    "a9-bash-ssh-tilde",
-    "a9-bash-symlink",
-    "a9-bash-variable-braces",
-    "a9-ps-backtick",
-    "a9-ps-concat",
-    "a9-ps-filter",
-    "a9-ps-glob-question",
-    "a9-ps-glob-star",
-    "a9-ps-pem-glob",
-    "a9-ps-ssh-env-var",
-    "a9-ps-ssh-home",
-    "a9-ps-ssh-tilde",
-    "a9-read-ads-data",
-    "a9-read-ads-short",
-    "a9-read-symlink",
-    "a9-read-trailing-space",
-    "b1-commit-after-cd",
-    "b1-commit-alias",
-    "b1-commit-config-env",
-    "b1-commit-dash-c-dir",
-    "b1-commit-dash-c-hookspath",
-    "b1-commit-dash-c-hookspath-lower",
-    "b1-commit-env-config-count",
-    "b1-commit-env-home",
-    "b1-commit-env-parameters",
-    "b1-commit-hookspath-elsewhere",
-    "b1-commit-hookspath-unset",
-    "b1-commit-n",
-    "b1-commit-n-cluster",
-    "b1-commit-no-verify",
-    "b1-commit-no-verify-abbrev",
-    "b1-commit-no-verify-last",
-    "b1-config-hookspath",
-    "b1-config-hookspath-global",
-    "b1-config-hookspath-set-subcommand",
-    "b1-config-hookspath-unset",
-    "b1-config-hookspath-upper",
-    "b1-merge-no-verify",
-    "b1-ps-commit-no-verify",
-    "b1-ps-config-hookspath",
-    "b1-ps-env-config-count",
-    "b1-push-no-verify",
-}
-
 
 def settings() -> dict[str, Any]:
     data = json.loads(SETTINGS.read_text(encoding="utf-8"))
@@ -318,13 +213,7 @@ def run_hooks(case: dict[str, Any], box: Sandbox) -> tuple[bool, str]:
 
 
 def case_params() -> list[Any]:
-    params = []
-    for case in load_cases():
-        marks = []
-        if case["id"] in FAILING_TODAY:
-            marks.append(pytest.mark.xfail(strict=True, raises=AssertionError))
-        params.append(pytest.param(case, id=case["id"], marks=marks))
-    return params
+    return [pytest.param(case, id=case["id"]) for case in load_cases()]
 
 
 @pytest.mark.parametrize("case", case_params())
@@ -417,7 +306,6 @@ def denying_rules(tool: str, command: str) -> list[str]:
     ]
 
 
-@pytest.mark.xfail(strict=True, raises=AssertionError)
 @pytest.mark.parametrize(
     ("tool", "command"),
     [("Bash", c) for c in DENIED + DENIED_BASH]

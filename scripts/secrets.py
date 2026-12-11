@@ -4,11 +4,18 @@
     python scripts/secrets.py --staged        # staged changes (the pre-commit hook)
     python scripts/secrets.py --range A..B    # every commit in A..B (CI)
     python scripts/secrets.py --all           # the whole history
+    python scripts/secrets.py --pre-push R U  # the pre-push hook: refs on stdin
     python scripts/secrets.py --install-hook  # point git at .githooks/ (make setup)
 
 Both layers run the same binary with the same .gitleaks.toml, so they cannot
 disagree about what a secret is; they differ only in when they run and whether
 they can be skipped (ADR 0008).
+
+The pre-push hook judges what is actually pushed, whatever made the commits
+(a commit with --no-verify, plumbing, cherry-pick, rebase): git lists each ref
+it is about to send on stdin, and every new commit is scanned. A push that
+would update or delete the remote's default branch is refused outright
+(review 2026-12-10: B-1, A-18); branch protection refuses it again on GitHub.
 
 The binary is downloaded once into .cache/gitleaks/<version>/ and its archive is
 checked against the SHA-256 pinned below on every run. A mismatch, or a platform
@@ -137,6 +144,52 @@ def merge_base() -> str:
     sys.exit("secret scan: cannot find main; pass --range or --all")
 
 
+def default_branch(remote: str) -> str:
+    """The remote's default branch from refs/remotes/<remote>/HEAD, else main."""
+    try:
+        ref = git("symbolic-ref", "--short", f"refs/remotes/{remote}/HEAD")
+    except subprocess.CalledProcessError:
+        return "main"
+    return ref.removeprefix(f"{remote}/") or "main"
+
+
+def is_zero(sha: str) -> bool:
+    return set(sha) == {"0"}
+
+
+def pre_push(remote: str) -> int:
+    """Refuse the default branch, then scan the commits each ref adds."""
+    refs = [line.split() for line in sys.stdin.read().splitlines() if line.strip()]
+    if any(len(ref) != 4 for ref in refs):
+        print("secret scan FAILED: unexpected pre-push input from git", file=sys.stderr)
+        return 1
+    branch = default_branch(remote)
+    for _, _, remote_ref, _ in refs:
+        if remote_ref == f"refs/heads/{branch}":
+            print(
+                f"push refused: this push would update or delete {branch} on"
+                f" {remote}. Changes reach {branch} only through a reviewed pull"
+                " request: push your own branch and open one.",
+                file=sys.stderr,
+            )
+            return 1
+    for _, local_sha, remote_ref, remote_sha in refs:
+        if is_zero(local_sha):
+            continue  # a deletion adds no commits
+        if is_zero(remote_sha):
+            try:
+                base = git("merge-base", local_sha, f"{remote}/{branch}")
+            except subprocess.CalledProcessError:
+                base = ""
+            commits = f"{base}..{local_sha}" if base else local_sha
+        else:
+            commits = f"{remote_sha}..{local_sha}"
+        print(f"secret scan: {remote_ref} ({commits})", flush=True)
+        if code := scan([f"--log-opts={commits}"]):
+            return code
+    return 0
+
+
 def scan(extra: list[str]) -> int:
     cmd = [
         str(ensure()),
@@ -162,6 +215,12 @@ def main(argv: list[str] | None = None) -> int:
     mode.add_argument("--range", metavar="A..B", help="every commit in a git range")
     mode.add_argument("--all", action="store_true", help="the whole history")
     mode.add_argument(
+        "--pre-push",
+        nargs=2,
+        metavar=("REMOTE", "URL"),
+        help="the pre-push hook: refuse the default branch, scan the pushed refs",
+    )
+    mode.add_argument(
         "--install-hook",
         action="store_true",
         help=f"set core.hooksPath to {HOOKS_DIR} and fetch gitleaks",
@@ -171,8 +230,10 @@ def main(argv: list[str] | None = None) -> int:
     if args.install_hook:
         git("config", "core.hooksPath", HOOKS_DIR)
         ensure()
-        print(f"secret scan: pre-commit hook installed (core.hooksPath={HOOKS_DIR})")
+        print(f"secret scan: git hooks installed (core.hooksPath={HOOKS_DIR})")
         return 0
+    if args.pre_push:
+        return pre_push(args.pre_push[0])
     if args.staged:
         return scan(["--pre-commit", "--staged"])
     if args.range:
