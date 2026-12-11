@@ -1,0 +1,33 @@
+{
+  "about": "Invented values only (ADR 0005). A `~` inside a value keeps this file itself clean for the scanners it tests; the test removes it before use. Every block value carries one.",
+  "scoped_dirs": [
+    "evals/cases",
+    "lessons",
+    "ops",
+    "specs/notice-digest",
+    "tools/src/shipyard_tools/reference/fixtures",
+    "agent-api/tests/reference",
+    "web/tests"
+  ],
+  "unscoped_dirs": [
+    "agent-api/src/shipyard_agent_api",
+    "docs"
+  ],
+  "block": [
+    {"id": "email", "kind": "email", "text": "owner: jane.morrow~@northwind-mail.co.uk"},
+    {"id": "phone-uk", "kind": "phone", "text": "callback: 0~20 3946 1802"},
+    {"id": "phone-e164", "kind": "phone", "text": "mobile: +~44 7911 482 617"},
+    {"id": "phone-nanp", "kind": "phone", "text": "desk: (41~5) 382-6614"},
+    {"id": "iban-spaced", "kind": "iban", "text": "payee_iban: D~E12 5001 0517 0648 4898 90"},
+    {"id": "iban-compact", "kind": "iban", "text": "iban=G~B71NWBK60161331926819"},
+    {"id": "review-bypass", "kind": "phone+iban", "text": "name: Hana Osei\nphone: +~31 6 4821 7735\niban: N~L18 RABO 0312 4578 96"}
+  ],
+  "allow": [
+    {"id": "test-email", "kind": "email", "text": "recipients: [ops@example.test, ada@example.test]"},
+    {"id": "drama-uk", "kind": "phone", "text": "callback: 020 7946 0123, mobile 07700 900123"},
+    {"id": "drama-e164", "kind": "phone", "text": "mobile: +44 7700 900456"},
+    {"id": "nanp-555", "kind": "phone", "text": "desk: (415) 555-0142"},
+    {"id": "ids", "kind": "none", "text": "at 2026-12-10T09:44:08Z, uv 0.13.12, run 3f2b9c1e-5d4a-4e7b-9a1c-2b6d8e0f4a71, sha 25b56fbc6dcfaac4a3934b34b17e1d46182e123d, port 127.0.0.1:8765"},
+    {"id": "prose", "kind": "none", "text": "Meeting room utilisation averaged 71% this quarter; room 6 was at 88%."}
+  ]
+}
