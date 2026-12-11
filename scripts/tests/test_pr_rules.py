@@ -354,6 +354,8 @@ def test_check_listed_for_branch_protection() -> None:
         listed
     )
     for area in (".github/AREA.md", ".github/AREA.md.jinja"):
+        if area.endswith(".jinja") and not (ROOT / area).exists():
+            continue  # twins exist only in the template, not in a rendered project
         text = (ROOT / area).read_text(encoding="utf-8")
         assert f"`{CHECK_NAME}`" in text, f"{area} does not list `{CHECK_NAME}`"
 
