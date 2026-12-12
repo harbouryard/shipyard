@@ -132,14 +132,26 @@ jobs:
           uv run --no-project python scripts/doc_lint.py
           test -f "specs/$ID/spec.md" && test -f "specs/$ID/plan.md"
           branch="playbook/spec-$ID"
+          # Push as the bot and nothing else. The action may have rewritten
+          # origin with the read-only job token, so reset it, and stop with a
+          # clear error if the bot token cannot write here.
+          git remote set-url origin "https://github.com/$REPO.git"
+          git config --local --unset-all http.https://github.com/.extraheader || true
+          can_push="$(GH_TOKEN="$AGENT_TOKEN" gh api "repos/$REPO" --jq '.permissions.push' 2>/dev/null || echo error)"
+          if [ "$can_push" != true ]; then
+            echo "::error::PLAYBOOK_AGENT_TOKEN cannot push to $REPO (permissions.push: $can_push). Scope the bot's token to this repository with Contents and Pull requests read and write, and give the bot write access (docs/agent-identity.md)."
+            exit 1
+          fi
           auth="$(printf 'x-access-token:%s' "$AGENT_TOKEN" | base64 -w0)"
           echo "::add-mask::$auth"
           export GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
                  GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth"
-          if git ls-remote --exit-code --heads origin "$branch" >/dev/null; then
+          set +e; git ls-remote --exit-code --heads origin "$branch" >/dev/null; found=$?; set -e
+          if [ "$found" -eq 0 ]; then
             echo "::notice::$branch exists already; not overwriting it"
             exit 0
           fi
+          if [ "$found" -ne 2 ]; then echo "::error::cannot read origin (git ls-remote exit $found)"; exit 1; fi
           git config user.name "playbook-agent"
           git config user.email "playbook-agent@users.noreply.github.com"
           git switch -c "$branch"
