@@ -2,8 +2,7 @@
 
     python scripts/verify.py                 # every package
     python scripts/verify.py --changed       # changed packages and their dependents
-    python scripts/verify.py --package web   # only these packages (CI, one job each)
-    python scripts/verify.py --write-filters # regenerate .github/path-filters.json
+    python scripts/verify.py --package web   # only these packages, no dependents
 
 Stages run in a fixed order and stop at the first failure:
 
@@ -13,16 +12,16 @@ Besides the packages, every run covers the repo-wide code that gates them all:
 scripts/, evals/ and .github/*.py (format, lint, type check) and the agent
 hooks in .claude/hooks (biome lint; their fixtures run with scripts/tests).
 
-PACKAGES is the one dependency graph. verify-fast walks it locally; CI reads it
-through .github/path-filters.json, which is generated from it and checked for
-drift in preflight, so the two can never select different packages.
+CI always runs every package (ADR 0010). PACKAGES is the dependency graph that
+verify-fast walks locally. A local run of only some packages also skips the
+repo-wide tests in scripts/tests when every changed file is inside a package;
+CI still runs them.
 
 Standard library only, so it runs before anything else is trusted and behaves
 the same under sh and cmd.exe.
 """
 
 import argparse
-import json
 import os
 import shlex
 import subprocess
@@ -31,7 +30,6 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
-FILTERS = ROOT / ".github" / "path-filters.json"
 
 
 @dataclass(frozen=True)
@@ -57,7 +55,6 @@ BY_PATH = {p.path: p for p in PACKAGES}
 # A change to any of these can affect every package.
 GLOBAL_FILES = {
     ".github/dependabot.yml",
-    ".github/path-filters.json",
     ".github/zizmor.yml",
     ".python-version",
     "Makefile",
@@ -143,47 +140,22 @@ def select(files: list[str]) -> list[Package]:
     return [p for p in PACKAGES if p.path in chosen]
 
 
-def job_id(pkg: Package) -> str:
-    """The CI job and filter name: contracts/ts -> contracts-ts."""
-    return pkg.path.replace("/", "-")
+def outside_packages_changed() -> bool:
+    """True when the branch changes a file outside every package, or has no base.
 
-
-def filters() -> dict[str, list[str]]:
-    """Path filters for CI: package P runs when select() would choose it.
-
-    P's filter is every package whose dependents closure reaches P, plus the
-    global files. A package path matches its subpackages too (contracts/**
-    covers contracts/ts/), so contracts also runs for a contracts/ts change:
-    one extra job, never a missed one.
+    Only then does a run of some packages need the repo-wide tests in
+    scripts/tests: they judge the hooks, settings, workflows, docs and scripts.
     """
-    globs = sorted(GLOBAL_FILES) + [f"{d}**" for d in GLOBAL_DIRS] + list(GLOBAL_GLOBS)
-    out = {}
-    for pkg in PACKAGES:
-        sources = {q.path for q in PACKAGES if pkg in select([f"{q.path}/x"])}
-        # contracts/** already covers contracts/ts/**.
-        sources = {
-            s for s in sources if not any(s.startswith(t + "/") for t in sources)
-        }
-        out[job_id(pkg)] = [f"{path}/**" for path in sorted(sources)] + globs
-    return out
+    try:
+        base = diff_base()
+    except SystemExit:
+        return True
+    return any(owner(f) is None for f in changed_files(base))
 
 
-def filters_text() -> str:
-    # JSON has no comments and every key becomes a filter, so the "generated,
-    # do not edit" notice lives in this docstring and the preflight check.
-    return json.dumps(filters(), indent=2) + "\n"
-
-
-def check_filters() -> int:
-    current = FILTERS.read_text(encoding="utf-8") if FILTERS.exists() else ""
-    if current != filters_text():
-        print(f"{FILTERS.relative_to(ROOT).as_posix()} is stale: run `make filters`")
-        return 1
-    print("path filters in sync")
-    return 0
-
-
-def stages(pkgs: list[Package]) -> list[tuple[str, list[Command]]]:
+def stages(
+    pkgs: list[Package], repo_tests: bool = True
+) -> list[tuple[str, list[Command]]]:
     py = [p for p in pkgs if p.kind == "py"]
     ts = [p for p in pkgs if p.kind == "ts"]
     py_dirs = [f"{p.path}/{d}" for p in py for d in ("src", "tests")]
@@ -217,10 +189,10 @@ def stages(pkgs: list[Package]) -> list[tuple[str, list[Command]]]:
             when(pkgs, ["uv", "lock", "--check"])
             + when(pkgs, ["pnpm", "install", "--frozen-lockfile", "--lockfile-only"])
             + when(pkgs, [*PNPM, "run", "--silent", "check:pnpm"])
-            + when(pkgs, [sys.executable, "scripts/verify.py", "--check-filters"])
             # CI supply-chain settings (pinned actions, credentials, timeouts,
-            # uv version, Dependabot) are repo-wide, so every package checks them.
-            + when(pkgs, ["pytest", "-q", "scripts/tests"])
+            # uv version, Dependabot), hooks and docs are repo-wide. A local run
+            # of some packages skips them when only package files changed.
+            + when(pkgs and repo_tests, ["pytest", "-q", "scripts/tests"])
             # What the branch changes at once (evals with judged code, .claude
             # settings, hooks, accepted ADRs): the `pr rules` check, without
             # labels. Skips itself when there is no main to compare with.
@@ -288,27 +260,9 @@ def main(argv: list[str] | None = None) -> int:
         action="append",
         choices=list(BY_PATH),
         metavar="PATH",
-        help="only this package, without dependents (repeatable); CI runs one "
-        "job per package",
-    )
-    scope.add_argument(
-        "--write-filters",
-        action="store_true",
-        help="regenerate .github/path-filters.json from PACKAGES",
-    )
-    scope.add_argument(
-        "--check-filters",
-        action="store_true",
-        help="fail if .github/path-filters.json does not match PACKAGES",
+        help="only this package, without dependents (repeatable)",
     )
     args = parser.parse_args(argv)
-
-    if args.write_filters:
-        FILTERS.write_text(filters_text(), encoding="utf-8", newline="\n")
-        print(f"wrote {FILTERS.relative_to(ROOT).as_posix()}")
-        return 0
-    if args.check_filters:
-        return check_filters()
 
     if args.package:
         pkgs = [p for p in PACKAGES if p.path in args.package]
@@ -322,8 +276,11 @@ def main(argv: list[str] | None = None) -> int:
         print("verify: all packages")
     names = ", ".join(p.path for p in pkgs) or "none"
     print(f"packages: {names}", flush=True)
+    repo_tests = len(pkgs) == len(PACKAGES) or outside_packages_changed()
+    if pkgs and not repo_tests:
+        print("scripts/tests: skipped, only package files changed (CI runs them)")
 
-    plan = stages(pkgs)
+    plan = stages(pkgs, repo_tests)
     last = len(plan) - 1
     for i, (label, commands) in enumerate(plan):
         print(f"\n==> [{i}/{last}] {label}", flush=True)

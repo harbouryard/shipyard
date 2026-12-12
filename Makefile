@@ -11,7 +11,7 @@
 # "devEngines.runtime".
 
 .DEFAULT_GOAL := help
-.PHONY: help setup ci verify verify-fast test contracts evals filters secrets pr-rules
+.PHONY: help setup ci verify verify-fast test contracts evals secrets pr-rules
 
 help:
 	@echo "make setup        install locked Python and TypeScript dependencies, and the"
@@ -21,7 +21,8 @@ help:
 	@echo "                  CHECK=<one of them> runs one, as each CI job does"
 	@echo "make verify       preflight, format check, lint, type check, unit tests,"
 	@echo "                  contracts drift; stops at the first failing stage"
-	@echo "                  PACKAGE=web limits it to one package (CI runs one job each)"
+	@echo "                  PACKAGE=web limits it to one package; scripts/tests then"
+	@echo "                  run only if files outside the packages changed (CI runs all)"
 	@echo "make verify-fast  the same stages for packages changed since main"
 	@echo "                  (plus their dependents); set VERIFY_BASE to change the base"
 	@echo "make test         Python and TypeScript tests only"
@@ -30,8 +31,6 @@ help:
 	@echo "make evals        run the eval cases under evals/ and print each verdict"
 	@echo "make secrets      scan commits since main and staged changes for secrets"
 	@echo "                  (pinned gitleaks); RANGE=a..b scans that range, as CI does"
-	@echo "make filters      regenerate .github/path-filters.json (CI path filters)"
-	@echo "                  from the package graph in scripts/verify.py"
 	@echo "make pr-rules     what this branch changes at once, against main: evals with"
 	@echo "                  judged code, .claude settings, hooks, accepted ADRs"
 	@echo "                  (the CI pr rules check, without labels; BASE=ref sets the base;"
@@ -71,9 +70,6 @@ evals:
 
 secrets:
 	uv run --locked python scripts/secrets.py$(if $(RANGE), --range $(RANGE))
-
-filters:
-	uv run --locked python scripts/verify.py --write-filters
 
 # Standard library only, so --no-project: the CI job (pull_request_target)
 # installs nothing. With LABEL_EVENTS it judges a PR as CI does; without, the
