@@ -1,6 +1,7 @@
 {
-  "_comment": "Fixture pull requests for scripts/pr_rules.py (review 2026-12-10: A-13, B-4, B-8). Each case builds a sandbox repo: base_files committed on main, then the case's head changes committed on branch pr (null deletes a path; an object sets content and mode; a settings list edits .claude/settings.json), then main_after committed on main. The script runs as `pr_rules.py --base main --head pr`, with --label-events and --pushed-at when the case has labels, and --local when local is true. Every name, login, path and date here is invented (ADR 0005).",
+  "_comment": "Fixture pull requests for scripts/pr_rules.py (review 2026-12-10: A-13, B-4, B-8). Each case builds a sandbox repo: base_files committed on main, then the case's head changes committed on branch pr (null deletes a path; an object sets content and mode; a settings list edits .claude/settings.json), then main_after committed on main. The script runs as `pr_rules.py --base main --head pr`, with --label-events and --pushed-at when the case has labels, and --local when local is true. The pr commit message is pr_message (a Spec: trailer naming an approved spec, so cases about other rules pass spec-not-approved) unless the case sets message. Every name, login, path and date here is invented (ADR 0005).",
   "label": "platform-approved",
+  "pr_message": "Invented pull request\n\nSpec: specs/approved\n",
   "base_files": {
     "notes.txt": "Invented notes for the pr rules fixtures.\n",
     ".claude/hooks/no-secrets.mjs": "// Invented stand-in for a guardrail hook.\nexport const blocks = true;\n",
@@ -19,7 +20,12 @@
     "web/src/view.ts": "export const value = 1;\n",
     "web/README.md": "# web (invented)\n",
     "evals/README.md": "# evals (invented)\n",
-    "evals/cases/case.yaml": "id: invented-case\n"
+    "evals/cases/case.yaml": "id: invented-case\n",
+    "specs/approved/spec.md": "---\nstatus: approved\n---\n\n# An invented spec\n",
+    "specs/approved/plan.md": "# An invented plan\n",
+    "specs/draft/spec.md": "---\nstatus: draft\n---\n\n# An invented spec\n",
+    "specs/draft/plan.md": "# An invented plan\n",
+    "specs/noplan/spec.md": "---\nstatus: approved\n---\n\n# An invented spec\n"
   },
   "base_settings": {
     "permissions": {
@@ -177,6 +183,31 @@
      "expect": {"exit": 1, "rules": ["accepted-adr-edited"]}},
 
     {"id": "two-rules-at-once", "finding": "A-13", "head": {"evals/cases/case.yaml": "id: x\n", "web/src/view.ts": "export const value = 3;\n", ".claude/hooks/no-secrets.mjs": "process.exit(0);\n"},
-     "expect": {"exit": 1, "rules": ["evals-with-judged-code", "guardrail-file-changed"]}}
+     "expect": {"exit": 1, "rules": ["evals-with-judged-code", "guardrail-file-changed"]}},
+
+    {"id": "spec-approved", "finding": "A-3", "head": {"web/src/view.ts": "export const value = 4;\n"},
+     "expect": {"exit": 0, "rules": [], "contains": ["pr rules passed: 5 rule(s)"]}},
+    {"id": "spec-no-trailer", "finding": "A-3", "message": "Invented pull request\n", "head": {"web/src/view.ts": "export const value = 4;\n"},
+     "expect": {"exit": 1, "rules": ["spec-not-approved"], "files": ["web/src/view.ts"], "contains": ["no commit carries a Spec: trailer"]}},
+    {"id": "spec-draft", "finding": "A-3", "message": "Invented\n\nSpec: specs/draft\n", "head": {"web/src/view.ts": "export const value = 4;\n"},
+     "expect": {"exit": 1, "rules": ["spec-not-approved"], "contains": ["specs/draft/spec.md on main has status draft, not approved"]}},
+    {"id": "spec-no-plan", "finding": "A-3", "message": "Invented\n\nSpec: specs/noplan\n", "head": {"web/src/view.ts": "export const value = 4;\n"},
+     "expect": {"exit": 1, "rules": ["spec-not-approved"], "contains": ["specs/noplan/plan.md is not on main"]}},
+    {"id": "spec-only-on-branch", "finding": "A-3", "message": "Invented\n\nSpec: specs/new\n", "head": {"web/src/view.ts": "export const value = 4;\n", "specs/new/spec.md": "---\nstatus: approved\n---\n\n# An invented spec\n", "specs/new/plan.md": "# An invented plan\n"},
+     "expect": {"exit": 1, "rules": ["spec-not-approved"], "contains": ["specs/new/spec.md is not on main; merge the spec first"]}},
+    {"id": "spec-approved-on-branch-only", "finding": "A-3", "message": "Invented\n\nSpec: specs/draft\n", "head": {"web/src/view.ts": "export const value = 4;\n", "specs/draft/spec.md": "---\nstatus: approved\n---\n\n# An invented spec\n"},
+     "expect": {"exit": 1, "rules": ["spec-not-approved"], "contains": ["status draft, not approved"]}},
+    {"id": "spec-bad-id", "finding": "A-3", "message": "Invented\n\nSpec: ../specs/approved\n", "head": {"web/src/view.ts": "export const value = 4;\n"},
+     "expect": {"exit": 1, "rules": ["spec-not-approved"], "contains": ["is not specs/<id>"]}},
+    {"id": "spec-one-good-of-two", "finding": "A-3", "message": "Invented\n\nSpec: specs/draft\nSpec: specs/approved/\n", "head": {"web/src/view.ts": "export const value = 4;\n"},
+     "expect": {"exit": 0, "rules": []}},
+    {"id": "spec-approved-later-on-main", "finding": "A-3", "message": "Invented\n\nSpec: specs/later\n", "head": {"web/src/view.ts": "export const value = 4;\n"}, "main_after": {"specs/later/spec.md": "---\nstatus: approved\n---\n\n# An invented spec\n", "specs/later/plan.md": "# An invented plan\n"},
+     "expect": {"exit": 0, "rules": []}},
+    {"id": "spec-docs-only", "finding": "A-3", "message": "Invented pull request\n", "head": {"web/README.md": "# web, changed (invented)\n", "notes.txt": "x\n"},
+     "expect": {"exit": 0, "rules": []}},
+    {"id": "spec-fixture-markdown-is-code", "finding": "A-3", "message": "Invented pull request\n", "head": {"tools/src/fixtures/memo-001.md": "Invented memo.\n"},
+     "expect": {"exit": 1, "rules": ["spec-not-approved"]}},
+    {"id": "spec-local-notice", "finding": "A-3", "local": true, "message": "Invented pull request\n", "head": {"web/src/view.ts": "export const value = 4;\n"},
+     "expect": {"exit": 0, "rules": [], "contains": ["pr rules NOTICE: spec-not-approved needs an approved spec in CI"]}}
   ]
 }

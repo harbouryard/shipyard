@@ -57,6 +57,9 @@ _exclude:
   - SECURITY.md
   # Reviews of this template repository: its settings, accounts and history.
   - docs/reviews
+  # The template repository's own maintenance spec (ADR 0015): a project
+  # writes and approves its own.
+  - specs/maintenance
   # Tests that judge the template-only LICENSE and SECURITY.md.
   - scripts/tests/test_repo_security_settings.py
   - scripts/tests/fixtures/repo-settings/hardened.json
