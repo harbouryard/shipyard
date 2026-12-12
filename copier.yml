@@ -92,6 +92,7 @@ _exclude:
     !specs/reference/
     !specs/reference/**
     !lessons/README.md
+    !lessons/TEMPLATE.md
     !ops/README.md
     !evals/cases/README.md
     {%- endif %}
