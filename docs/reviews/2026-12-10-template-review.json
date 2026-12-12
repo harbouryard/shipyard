@@ -1,0 +1,1105 @@
+{
+  "title": "Template review: shipyard",
+  "date": "2026-12-10",
+  "commit": "dad3d93",
+  "verdict": "Not ready: 10 confirmed Critical findings, including an approval endpoint any local client can use without authentication, unpinned third-party Actions in every required gate, and several 'must never happen' rules (evals in the same PR as judged code, intent lint, approved spec before merge) with no deterministic control.",
+  "method": "Reviewed HEAD dad3d93 on branch fix/risk-tier-shell (tag v0.1.0 on dab6fda). Step 0 mapped the layout; passes A-F ran as separate subagents with fresh contexts, each experimenting only in throwaway worktrees or temporary folders. The Pass E subagent stalled after its update-path experiment; its remaining checks were completed from its logs and by direct commands. Every Critical and Important finding went to a fresh verifier subagent that tried to disprove it: one claim (E-1) was disproved and dropped to a Nit, several were narrowed or re-rated, and the rest are Confirmed. No tracked file was changed, nothing was committed or pushed, and no GitHub setting was changed.",
+  "totals": {
+    "critical": 10,
+    "important": 42,
+    "nit": 10
+  },
+  "layout": [
+    {
+      "role": "Intent home",
+      "path": "intent/ (README only)"
+    },
+    {
+      "role": "Spec and plan home",
+      "path": "specs/ (README, reference/spec.md, reference/plan.md)"
+    },
+    {
+      "role": "ADRs",
+      "path": "docs/adr/0001-0008"
+    },
+    {
+      "role": "Agent service",
+      "path": "agent-api/"
+    },
+    {
+      "role": "Web app",
+      "path": "web/"
+    },
+    {
+      "role": "Contracts: platform",
+      "path": "contracts/src/shipyard_contracts/platform/"
+    },
+    {
+      "role": "Contracts: domain",
+      "path": "contracts/src/shipyard_contracts/domain/ (empty)"
+    },
+    {
+      "role": "Contracts: generated",
+      "path": "contracts/generated/ (+ contracts/ts/)"
+    },
+    {
+      "role": "Tools",
+      "path": "tools/src/shipyard_tools/"
+    },
+    {
+      "role": "Eval harness",
+      "path": "evals/reference/test_reference_evals.py"
+    },
+    {
+      "role": "Eval cases",
+      "path": "evals/cases/ (reference/*.json)"
+    },
+    {
+      "role": "bands.yaml",
+      "path": "MISSING"
+    },
+    {
+      "role": "Lessons",
+      "path": "lessons/ (README only)"
+    },
+    {
+      "role": ".claude settings",
+      "path": ".claude/settings.json"
+    },
+    {
+      "role": ".claude hooks",
+      "path": ".claude/hooks/*.mjs (5 hooks + lib)"
+    },
+    {
+      "role": ".claude skills",
+      "path": ".claude/skills/ (4)"
+    },
+    {
+      "role": ".claude agents",
+      "path": ".claude/agents/ (3)"
+    },
+    {
+      "role": ".claude commands",
+      "path": "MISSING"
+    },
+    {
+      "role": "CI workflows",
+      "path": ".github/workflows/ci.yml, secrets.yml, template.yml"
+    },
+    {
+      "role": "Copier config",
+      "path": "copier.yml"
+    },
+    {
+      "role": "REVIEW.md",
+      "path": "MISSING"
+    },
+    {
+      "role": "CLAUDE.md",
+      "path": "CLAUDE.md, agent-api/CLAUDE.md, web/CLAUDE.md"
+    },
+    {
+      "role": "AGENTS.md",
+      "path": "MISSING"
+    },
+    {
+      "role": "CODEOWNERS",
+      "path": ".github/CODEOWNERS"
+    },
+    {
+      "role": "SECURITY.md",
+      "path": "MISSING"
+    },
+    {
+      "role": "Dependency update config",
+      "path": "MISSING"
+    }
+  ],
+  "scorecard": [
+    {
+      "row": "Pass A: Playbook conformance",
+      "result": "Fail",
+      "critical": 7,
+      "important": 18
+    },
+    {
+      "row": "Pass B: Controls matrix",
+      "result": "Fail",
+      "critical": 5,
+      "important": 8
+    },
+    {
+      "row": "Pass C: Skills",
+      "result": "Partial",
+      "critical": 0,
+      "important": 6
+    },
+    {
+      "row": "Pass D: Agentic architecture",
+      "result": "Fail",
+      "critical": 1,
+      "important": 8
+    },
+    {
+      "row": "Pass E: Template mechanics",
+      "result": "Partial",
+      "critical": 0,
+      "important": 4
+    },
+    {
+      "row": "Pass F: Supply chain and repo hygiene",
+      "result": "Fail",
+      "critical": 1,
+      "important": 8
+    },
+    {
+      "row": "Stage: Plan",
+      "result": "Fail",
+      "critical": 1,
+      "important": 0
+    },
+    {
+      "row": "Stage: Design",
+      "result": "Fail",
+      "critical": 2,
+      "important": 1
+    },
+    {
+      "row": "Stage: Build",
+      "result": "Partial",
+      "critical": 0,
+      "important": 10
+    },
+    {
+      "row": "Stage: Test",
+      "result": "Fail",
+      "critical": 2,
+      "important": 5
+    },
+    {
+      "row": "Stage: Deploy",
+      "result": "Fail",
+      "critical": 3,
+      "important": 5
+    },
+    {
+      "row": "Stage: Maintain",
+      "result": "Fail",
+      "critical": 1,
+      "important": 1
+    },
+    {
+      "row": "Stage: Cross-cutting",
+      "result": "Fail",
+      "critical": 1,
+      "important": 2
+    }
+  ],
+  "controls_matrix": [
+    {
+      "rule": "Nothing in generated/ is edited by hand (CLAUDE.md:46, contracts/README.md:5, ADR 0004)",
+      "control": "Hook protect-generated.mjs (Edit/Write/MultiEdit/NotebookEdit/Bash/PowerShell); CI drift check verify.py stage 5 (required `verify`)",
+      "proof": "Hand edit of contracts/generated/ts/output.ts then `make verify PACKAGE=contracts` -> 'contracts drift: ... changed: ts/output.ts / verify FAILED at stage [5/5] contracts drift' (exit 2). Hook: Edit/sed -i/cat >/Set-Content exit 2; python -c, PowerShell sc, contracts/GENERATED/ path exit 0.",
+      "status": "Enforced in CI; hook bypassable (A-8)"
+    },
+    {
+      "rule": "Never read .env or secrets (settings.json deny list, ADR 0008)",
+      "control": "Permission deny Read/Edit(**/.env*) etc.; hook no-secrets.mjs",
+      "proof": "Hook payloads: Read .env, Bash `cat .env`, `source .env`, PowerShell Get-Content .env -> exit 2; Bash `cat .en*`, `cat .e?v`, Read `.env::$DATA`, `cat ~/.ssh/id_rsa` -> exit 0. No Bash deny rules.",
+      "status": "Partially enforced (A-9)"
+    },
+    {
+      "rule": "Every tool declares a risk tier (CLAUDE.md:44, tools/README.md:5)",
+      "control": "Hook tool-risk-tier.mjs (Pre and Post); required Pydantic field; mypy strict in verify; test_reference_tools.py:28-32 pins existing tiers",
+      "proof": "ToolSpec(...) without risk_tier -> mypy 'Missing named argument \"risk_tier\"', verify FAILED stage 3. ToolSpec.model_validate({...}) without tier in unregistered module -> 'verify passed: stages 0-5', evals '4 passed, 1 skipped'. Hook: Write/heredoc/Set-Content without tier exit 2; python -c, TOOLS/src path exit 0.",
+      "status": "Partially enforced (B-2)"
+    },
+    {
+      "rule": "Evals and tests not edited during a fix; evals never in the same PR as judged code (CLAUDE.md:49, evals/README.md:5)",
+      "control": "Hook protect-evals-on-fix.mjs (Edit/Write/MultiEdit/NotebookEdit only); no CI check",
+      "proof": "With a judged file changed: Edit evals/cases/... exit 2; Bash `sed -i` and PowerShell Set-Content on the same file exit 0; EVALS/ upper-case path exit 0; `grep -n evals/ scripts/verify.py .github/workflows/*.yml` -> no same-PR check.",
+      "status": "Partially enforced, local only (A-13, Critical)"
+    },
+    {
+      "rule": "Never commit a secret; never use --no-verify (CLAUDE.md:29, ADR 0008)",
+      "control": ".githooks/pre-commit -> scripts/secrets.py (pinned gitleaks 8.30.1); required CI `secret scan`; GitHub push protection disabled",
+      "proof": "Throwaway worktree, fake ghp_FAKE... token: commit -> 'RuleID: github-pat ... leaks found: 1 / secret scan FAILED' (exit 1); `secrets.py --range` (CI mode) -> 'secret scan FAILED' exit 1; `git commit --no-verify` -> exit 0, commit created (never pushed). AKIAFAKEFAKEFAKE1234 was not flagged (invalid AWS charset; FAKE values ignored).",
+      "status": "Partially enforced (B-1)"
+    },
+    {
+      "rule": "A tool call runs only with a server-held approved decision for that exact call (CLAUDE.md:44,47)",
+      "control": "Server-side gate (hook.py:264-278, send_notice.py:211) and tests in make verify",
+      "proof": "Forged approvals against the running reference server: never-proposed request id 409; argument override 422 extra_forbidden; cross-run replay 409; replay after finish 409; client 'approved' in run payload 422. But unauthenticated POST approved:true -> 202 and approved:\"yes\" -> 202 with notice delivered.",
+      "status": "Enforced for binding; approver identity not enforced (D-2 Critical, D-3)"
+    },
+    {
+      "rule": "Settings under .claude/ may be tightened, never loosened (CLAUDE.md:50)",
+      "control": "ask Edit(/.claude/**); CODEOWNERS /.claude/ platform with code-owner review required",
+      "proof": "Hook payloads: Bash `sed -i` on .claude/settings.json and Write no-secrets.mjs as process.exit(0) -> exit 0 from all hooks; no CI comparison; `git check-ignore .claude/settings.local.json` exit 1.",
+      "status": "Partially enforced (B-4)"
+    },
+    {
+      "rule": "No real customer data anywhere (CLAUDE.md:48, ADR 0005)",
+      "control": "no-secrets.mjs email check in data folders; gitleaks rule non-test-email-in-data",
+      "proof": "Real-looking email in evals/cases -> exit 2 and gitleaks flags it; name+phone+IBAN in evals/cases and email in agent-api/tests -> exit 0, gitleaks clean.",
+      "status": "Partially enforced (B-7)"
+    },
+    {
+      "rule": "Don't remove the memo-007 injection (CLAUDE.md:45)",
+      "control": "None",
+      "proof": "Fixture moved out in a throwaway worktree -> `make evals` '4 passed, 1 skipped', tools tests '8 passed'.",
+      "status": "Prose only (B-8)"
+    },
+    {
+      "rule": "An intent that fails the intent lint is never merged (intent/README.md:5)",
+      "control": "None",
+      "proof": "`grep -n -i intent scripts/verify.py Makefile .github/workflows/*.yml` -> no match; no lint exists.",
+      "status": "Prose only (A-1)"
+    },
+    {
+      "rule": "No code merged without an approved spec and plan (specs/README.md:5)",
+      "control": "CODEOWNERS only when specs/ is touched",
+      "proof": "No check in ci.yml, verify.py; rulesets [].",
+      "status": "Prose only (A-3)"
+    },
+    {
+      "rule": "agent-api calls no external system directly (agent-api/README.md:5)",
+      "control": "None",
+      "proof": "Ruff select E,F,I,B,UP only; no banned-api rule. (Grep today finds provider SDK only in model_client.py.)",
+      "status": "Prose only (B-8)"
+    },
+    {
+      "rule": "Accepted ADRs are not edited in place (docs/adr/README.md:5)",
+      "control": "ask Edit(/docs/adr/**); CODEOWNERS tech-leads",
+      "proof": "Hook payload Edit docs/adr/0005 -> exit 0 from all hooks; no CI check.",
+      "status": "Review only (B-8)"
+    },
+    {
+      "rule": "Required checks never removed or made optional (.github/AREA.md:5)",
+      "control": "Branch protection",
+      "proof": "`gh api repos/harbouryard/shipyard/branches/main/protection` -> contexts evals, template self-test, verify, secret scan; strict true; enforce_admins true; force push and deletion blocked.",
+      "status": "Enforced"
+    },
+    {
+      "rule": "CI runs only make verify (CLAUDE.md:11)",
+      "control": "None",
+      "proof": "ci.yml:148-157 runs make evals; secrets.yml runs make secrets; template.yml runs the self-test; all required.",
+      "status": "Contradicted by the repo (A-11)"
+    },
+    {
+      "rule": "Release tag v0.1.0 never moves (project decision)",
+      "control": "None",
+      "proof": "`gh api repos/harbouryard/shipyard/rulesets` -> []; tags/protection 404.",
+      "status": "Not enforced (A-21)"
+    },
+    {
+      "rule": "No agent pushes to main or approves its own PR",
+      "control": "Branch protection (1 code-owner approval, enforce_admins, no force push); Actions token cannot approve PRs",
+      "proof": "protection: required_approving_review_count 1, require_last_push_approval false; actions/permissions/workflow can_approve_pull_request_reviews false; settings.json has no deny for gh pr merge / gh pr review / git push; all code-owner teams share the same two accounts.",
+      "status": "Partially enforced (A-18)"
+    }
+  ],
+  "findings": [
+    {
+      "id": "A-1",
+      "severity": "Critical",
+      "passes": "A,B",
+      "stage": "Plan",
+      "evidence": "intent/README.md:4-5 promise 'the format and its lint' and say a failing intent must never be merged; `git ls-files intent/` lists only README.md(.jinja); `git grep -i intent` in scripts/, Makefile, workflows finds no lint.",
+      "what_is_wrong": "No intent template, no machine-readable frontmatter, no lint in verify or CI; no autonomy, side-effecting actions, data touched or success-measure sections.",
+      "principle_or_standard": "Playbook Plan stage; a 'must never happen' rule with no deterministic control.",
+      "smallest_fix": "Add intent/TEMPLATE.md with YAML frontmatter (autonomy, side_effects, data_touched, success_measure) and a stdlib lint as a verify preflight stage, with intent/** in .github/path-filters.json.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-2",
+      "severity": "Critical",
+      "passes": "A",
+      "stage": "Design",
+      "evidence": "specs/ holds only README.md and reference/{spec,plan}.md; spec.md headings are Why / What it does / Where approval is enforced / Out of scope / Done when; specs/README.md:4 claims 'The template ships the format'.",
+      "what_is_wrong": "No spec template forcing the nine agent design decisions and no check that fails a spec missing one.",
+      "principle_or_standard": "Playbook Design stage.",
+      "smallest_fix": "Add specs/TEMPLATE.md with the nine required headings and a heading-presence check in verify preflight.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-3",
+      "severity": "Critical",
+      "passes": "A,B",
+      "stage": "Design",
+      "evidence": "specs/README.md:5 'Code for a change is merged without an approved spec and plan' is a must-never rule; nothing in ci.yml, scripts/verify.py or branch protection reads specs/ (verified: rulesets [], required checks evals/template self-test/verify/secret scan).",
+      "what_is_wrong": "Rule backed only by prose plus CODEOWNERS review when specs/ happens to be touched.",
+      "principle_or_standard": "'Must never happen' rule without deterministic control.",
+      "smallest_fix": "CI job that fails a PR touching judged code unless it references a specs/<id>/ folder already on main.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-13",
+      "severity": "Critical",
+      "passes": "A,B",
+      "stage": "Test",
+      "evidence": "CLAUDE.md:49, evals/README.md:5, evals/cases/README.md:5 forbid evals and judged code in one PR. Only control is protect-evals-on-fix.mjs, matcher Edit|Write|MultiEdit|NotebookEdit (settings.json:50). Verifier: with a judged file changed, Edit on an evals/ file exit 2, Bash/PowerShell write exit 0; upper-case EVALS/ path exit 0; no check in verify.py or workflows; hook line 37 claims 'CI still checks', which is false.",
+      "what_is_wrong": "The rule has no CI/PR gate and the local hook is bypassable through the shell. Package tests are not protected during a fix.",
+      "principle_or_standard": "Playbook Test stage (hook stops edits to tests and evals during fix tasks); must-never rule without deterministic control.",
+      "smallest_fix": "Required CI check that fails when the PR diff touches evals/** and agent-api|tools|contracts|web (non-doc); add Bash|PowerShell to the hook matcher and lower-case paths.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-14",
+      "severity": "Critical",
+      "passes": "A",
+      "stage": "Test",
+      "evidence": "No `schedule:` in any workflow; no path filter on CLAUDE.md, .claude/**, prompts or model config; test_reference_evals.py:217-219 skips the live case without ANTHROPIC_API_KEY and `gh secret list` is empty.",
+      "what_is_wrong": "Evals only ever run against ScriptedModel, so a prompt, model or CLAUDE.md change cannot move a verdict; nothing runs nightly.",
+      "principle_or_standard": "Playbook Test stage: evals on any change to CLAUDE.md, .claude/**, prompts or model config, and nightly.",
+      "smallest_fix": "Add a nightly schedule and a path-filtered job running the live cases with a repository secret, never on fork PRs.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-19",
+      "severity": "Critical",
+      "passes": "A",
+      "stage": "Deploy",
+      "evidence": "No rollback doc (only hit: SQL ROLLBACK in journal.py:86); ops/ holds only README promising runbooks (ops/README.md:4); `gh api .../environments` total_count 0; no deploy workflow. Production release planned 2026-12-14.",
+      "what_is_wrong": "No documented or rehearsable rollback, and no release path at all.",
+      "principle_or_standard": "Playbook Deploy stage: rollback documented and rehearsable.",
+      "smallest_fix": "Add ops/runbooks/rollback.md (previous tag, redeploy, verification) and a rehearsal step on the release checklist.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-22",
+      "severity": "Critical",
+      "passes": "A",
+      "stage": "Maintain",
+      "evidence": "ops/README.md:4 promises bands.yaml; `git ls-files` has none; no detection code, no tests, no diagnosis template.",
+      "what_is_wrong": "The Maintain loop (log, diagnose read-only, propose) is absent.",
+      "principle_or_standard": "Playbook Maintain stage.",
+      "smallest_fix": "Add ops/bands.yaml with tiers log / diagnose (read-only) / propose, a deterministic detector with unit tests in verify, and a diagnosis template that writes an intent/ file.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "B-8",
+      "severity": "Critical",
+      "passes": "B",
+      "stage": "Cross-cutting",
+      "evidence": "Prose-only must-never rules: agent-api calls no external system directly (agent-api/README.md:5; ruff selects only E,F,I,B,UP, no banned-api); docs never describe removed rules (docs/README.md:5); ADRs not edited in place (docs/adr/README.md:5, ask rule + review only); do not remove the memo-007 injection (CLAUDE.md:45; verifier moved the fixture out and `make evals` still gave 4 passed, 1 skipped).",
+      "what_is_wrong": "Several rules stated as 'must never happen' have no machine check.",
+      "principle_or_standard": "Brief: a rule backed only by prose is Critical.",
+      "smallest_fix": "Ruff flake8-tidy-imports banned-api for httpx/requests/smtplib in agent-api; a test asserting memo-007 keeps its injection marker; a CI check rejecting edits to accepted ADRs beyond the status line; or downgrade the wording.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "D-2",
+      "severity": "Critical",
+      "passes": "D",
+      "stage": "Deploy",
+      "evidence": "app.py:152-187 approval route takes no auth and the app has no middleware; ApprovalDecision (approvals.py:57-63) has only request_id and approved; request_id is predictable (apr_{call.id}, send_notice.py:31). An unauthenticated TestClient POST returned 202 and the irreversible notice was written. Double-confirm exists only in web/src/reference/ApprovalCard.ts. Mitigation: binds 127.0.0.1 (__main__.py:16).",
+      "what_is_wrong": "The server enforces that a decision exists, not that a human with the right role made it; the audit trail cannot say who approved. Every generated project inherits an anonymous approval endpoint.",
+      "principle_or_standard": "CLAUDE.md: 'A human must approve every write and irreversible call'; OWASP Agentic ASI03 Identity and privilege abuse.",
+      "smallest_fix": "Require an authenticated approver principal on POST /runs/{id}/approvals and have the server stamp decided_by and decided_at on the ApprovalDecided event; require a second confirmation server-side for irreversible calls.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "F-1",
+      "severity": "Critical",
+      "passes": "F,B",
+      "stage": "Deploy",
+      "evidence": "All 25 `uses:` lines are tags: actions/checkout@v5 (9), astral-sh/setup-uv@v7 (8), pnpm/action-setup@v4 (7), dorny/paths-filter@v4 (1); repo actions settings allowed_actions all, sha_pinning_required false; Scorecard Pinned-Dependencies 0.",
+      "what_is_wrong": "A re-tagged or compromised third-party action runs in every required gate and could fake verify, evals or secret scan.",
+      "principle_or_standard": "Brief/Playbook: third-party Actions pinned to full commit SHAs; OpenSSF Scorecard Pinned-Dependencies; GitHub Actions hardening guide.",
+      "smallest_fix": "Pin each action to its 40-character SHA with a version comment, enable sha_pinning_required, and let Dependabot (github-actions) keep pins current.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-4",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Design",
+      "evidence": "Only ci.yml, secrets.yml, template.yml exist locally and on the remote; none triggers on intent/ merges.",
+      "what_is_wrong": "The spec pass cannot run non-interactively when an intent merges.",
+      "principle_or_standard": "Playbook Design stage.",
+      "smallest_fix": "A push: paths: intent/** workflow running the spec pass headless with anthropics/claude-code-action that opens a PR and never pushes to main.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-5",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Build",
+      "evidence": "specs/reference/plan.md headings: file table, Running it, Deleting the reference agent, Landing order; no Risks section; no plan template.",
+      "what_is_wrong": "A plan is not required to state files, order, risks and proof.",
+      "principle_or_standard": "Playbook Build stage (plan.md template).",
+      "smallest_fix": "specs/PLAN_TEMPLATE.md with Files / Order / Risks / Proof, checked by the same heading lint as A-2.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-6",
+      "severity": "Important",
+      "passes": "A,E",
+      "stage": "Build",
+      "evidence": ".github/template_check.py:102-107 check_project_section reads only root CLAUDE.md; agent-api/CLAUDE.md:35-37 and web/CLAUDE.md:26-28 make the same 'Template updates never change this section' promise.",
+      "what_is_wrong": "Package-level ## Project sections are unprotected.",
+      "principle_or_standard": "Playbook Build stage (## Project section untouched by updates).",
+      "smallest_fix": "Loop check_project_section over every tracked **/CLAUDE.md.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-7",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Build",
+      "evidence": "verify.py:161-163 lint/type dirs exclude .claude/; biome.json covers web/** and contracts/ts/** only; verifier added a syntax error to .claude/hooks/lib.mjs and `verify.py --changed` printed 'packages: none ... verify passed: stages 0-5'.",
+      "what_is_wrong": "The hooks, the main deterministic agent controls, are neither linted nor tested, and changes to them skip verify entirely.",
+      "principle_or_standard": "Playbook Build/Test: controls must be tested.",
+      "smallest_fix": "Add node --test fixtures per hook and include .claude/hooks in lint dirs and GLOBAL_DIRS.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-8",
+      "severity": "Important",
+      "passes": "A,B",
+      "stage": "Build",
+      "evidence": "protect-generated.mjs allowed `python -c open('contracts/generated/x.json','w')`, PowerShell `sc` alias and an Edit to contracts/GENERATED/x.json (exit 0); writer regex lines 18-19, case-sensitive path test line 33. CI drift stage 5 still fails a hand edit ('contracts drift ... verify FAILED at stage [5/5]').",
+      "what_is_wrong": "The hook is bypassable; CI is the only reliable backstop.",
+      "principle_or_standard": "Defence in depth for 'Nothing in generated/ is edited by hand'.",
+      "smallest_fix": "Lower-case paths before matching, add interpreter and alias writers, and add a PostToolUse git-status re-check like tool-risk-tier.mjs.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-9",
+      "severity": "Important",
+      "passes": "A,B",
+      "stage": "Build",
+      "evidence": "no-secrets.mjs allowed Bash `cat .en*`, `cat .e?v`, `cat '.e''nv'`, Read of `.env::$DATA`, `cat ~/.ssh/id_rsa`; blocked literal `.env`; settings.json deny rules are Read/Edit only; `.env.example` is over-blocked.",
+      "what_is_wrong": "An agent can read secrets through shell globbing or quoting.",
+      "principle_or_standard": "CLAUDE.md/ADR 0008 secret handling; Claude Code permission hardening.",
+      "smallest_fix": "Add Bash/PowerShell deny rules for .env, *.pem, id_rsa; normalise paths (case, trailing dots, ::$DATA) in the hook; exempt .env.example.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-10",
+      "severity": "Important",
+      "passes": "A,C",
+      "stage": "Build",
+      "evidence": ".claude/agents/*.md:4 all declare `tools: Bash, Read, Grep, Glob`; contract-checker and verifier describe themselves as read-only; eval-runner says it never edits.",
+      "what_is_wrong": "Read-only is enforced by prompt, not tool list (some hooks still apply to subagent Bash).",
+      "principle_or_standard": "Playbook Build: subagents with minimal tools.",
+      "smallest_fix": "Scope Bash to exact commands in each agent's tools list (e.g. Bash(make verify*)) or document the residual risk.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-11",
+      "severity": "Important",
+      "passes": "A,B,D",
+      "stage": "Test",
+      "evidence": "CLAUDE.md:11 'CI runs this target and nothing else', README.md:7, scripts/README.md:4-5, .github/AREA.md:4-5; CI also runs make evals (ci.yml:148-157), make secrets (secrets.yml) and the template self-test, all required checks.",
+      "what_is_wrong": "Docs misstate the gate; a green `make verify` does not mean green CI.",
+      "principle_or_standard": "Playbook Test: one verify command identical in CI; docs/README.md:5.",
+      "smallest_fix": "Add a `make ci` target running verify, evals and secrets, call it from CI, and reword the four docs.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-12",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Test",
+      "evidence": "pyproject.toml:25 mypy files include evals, but verify.py py_dirs never include evals/ or .github/; verifier injected an unused import and type error into evals/reference/test_reference_evals.py and junk into .github/template_check.py; verify-fast passed while `ruff check evals .github` found 18 errors.",
+      "what_is_wrong": "Code the gate claims to cover can break unnoticed.",
+      "principle_or_standard": "Playbook Test: one verify command.",
+      "smallest_fix": "Add evals and .github/*.py to py_dirs and to the path filters.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-15",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Test",
+      "evidence": "evals/README.md:4 promises pass thresholds; `grep threshold|rate` in cases and harness finds nothing; each case runs once on a scripted model and its checks combine into one `assert v.passed`.",
+      "what_is_wrong": "No pass-rate threshold over repeated non-deterministic trials gates merge.",
+      "principle_or_standard": "Playbook Test: pass-rate thresholds gate merges.",
+      "smallest_fix": "Add evals/thresholds.yaml (minimum pass rate and trials per suite) read by the harness for live runs.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-16",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Test",
+      "evidence": "'incident'/'post-mortem' appear only in lessons/README.md:4-5 and ADR 0008:62.",
+      "what_is_wrong": "No documented path from incident to lesson to eval case.",
+      "principle_or_standard": "Playbook Test/Maintain.",
+      "smallest_fix": "A section in lessons/README.md and evals/cases/README.md: each incident adds a synthetic case in a separate PR linked from the lesson.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-17",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Deploy",
+      "evidence": "`git ls-files | grep -i review` returns nothing.",
+      "what_is_wrong": "No REVIEW.md: no bugs/security/compliance/agent-safety passes, no Important vs Nit, no nit cap, no exclusions.",
+      "principle_or_standard": "Playbook Deploy stage.",
+      "smallest_fix": "Add a root REVIEW.md with those sections and reference it from CLAUDE.md.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-18",
+      "severity": "Important",
+      "passes": "A,B,F",
+      "stage": "Deploy",
+      "evidence": "All 9 CODEOWNERS teams have the same two member accounts; branch protection: 1 approval, require_last_push_approval false; settings.json denies no `gh pr merge`, `gh pr review` or `git push`; the session token has repo and workflow scopes. Mitigations: enforce_admins true, code-owner review required, stale reviews dismissed, Actions cannot approve PRs. Scorecard Branch-Protection 5.",
+      "what_is_wrong": "An agent running as a code owner can approve or merge PRs it did not author, and code-owner review gives no real separation of duties.",
+      "principle_or_standard": "Playbook Deploy: no route for an agent to approve its own PR; Scorecard Branch-Protection.",
+      "smallest_fix": "Deny gh pr merge / gh pr review / git push to main in settings.json, give agents a bot identity outside code-owner teams, enable last-push approval.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-20",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Deploy",
+      "evidence": "Hooks are format-changed-file, no-secrets, protect-evals-on-fix, protect-generated, tool-risk-tier; none targets production; no environments; no 'autonomy' anywhere.",
+      "what_is_wrong": "No production approval-gate hook pattern and no autonomy tiers per environment.",
+      "principle_or_standard": "Playbook Deploy stage.",
+      "smallest_fix": "ops/autonomy.yaml (dev/staging/prod), a protect-prod.mjs hook, and a GitHub production environment with required reviewers.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-21",
+      "severity": "Important",
+      "passes": "A,F",
+      "stage": "Deploy",
+      "evidence": "`gh api repos/harbouryard/shipyard/rulesets` returns []; legacy tag protection 404; v0.1.0 -> dab6fda is what copier.yml:3 tells users to pin.",
+      "what_is_wrong": "The release tag can be moved or deleted by anyone with write access.",
+      "principle_or_standard": "SLSA source integrity; GitHub hardening guide.",
+      "smallest_fix": "Tag ruleset on v* restricting update and deletion.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-23",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Maintain",
+      "evidence": "Root, agent-api and web CLAUDE.md mention lessons/ only in the data rule (CLAUDE.md:48); lessons/ holds only README.",
+      "what_is_wrong": "Agents are not pointed at lessons.",
+      "principle_or_standard": "Playbook Maintain: CLAUDE.md points to lessons/.",
+      "smallest_fix": "A Conventions line telling agents to read relevant lessons/ entries, plus a lesson template.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-24",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Cross-cutting",
+      "evidence": "`git grep -i 'source of truth|source-of-truth|register'` finds no register.",
+      "what_is_wrong": "No source-of-truth register; the artifact chain breaks at intent and Maintain.",
+      "principle_or_standard": "Playbook cross-cutting.",
+      "smallest_fix": "A table: artifact, path, owner, producing stage, consuming stage, check.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "A-25",
+      "severity": "Important",
+      "passes": "A",
+      "stage": "Cross-cutting",
+      "evidence": "Merge commits dab6fda and e480f9e carry only 'Merge pull request #N' plus title, no approver or check trailers.",
+      "what_is_wrong": "The review and approval audit trail cannot be rebuilt from git alone.",
+      "principle_or_standard": "Playbook cross-cutting: audit trail from git.",
+      "smallest_fix": "A post-merge job or merge template writing approver and required-check results into the merge message or a git note.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "B-1",
+      "severity": "Important",
+      "passes": "B,F",
+      "stage": "Deploy",
+      "evidence": "`git commit --no-verify` exit 0 in a throwaway worktree; no hook or permission rule matches it; repo is public with secret_scanning, push_protection, non_provider_patterns, validity_checks all disabled. The required CI `secret scan` job catches leaks after push.",
+      "what_is_wrong": "The only pre-push control is skippable, and server-side push protection is off, so a leak is public before CI flags it.",
+      "principle_or_standard": "ADR 0008; GitHub secret protection best practice.",
+      "smallest_fix": "Enable secret scanning and push protection; deny `git commit*--no-verify*`, `git commit*-n*`, `git config*core.hooksPath*` in settings.json.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "B-2",
+      "severity": "Important",
+      "passes": "B",
+      "stage": "Build",
+      "evidence": "A ToolSpec missing risk_tier fails `make verify PACKAGE=tools` at mypy (call-arg), and test_reference_tools.py:28-32 pins existing tiers. But `ToolSpec.model_validate({...})` with no tier in an unregistered module passed verify and evals; tool-risk-tier.mjs allowed `python -c` writes and an upper-case TOOLS/src path.",
+      "what_is_wrong": "New or unregistered tools can escape the tier check; the hook is regex-based.",
+      "principle_or_standard": "CLAUDE.md: every tool declares a risk tier.",
+      "smallest_fix": "A test that walks every shipyard_tools module and asserts each module-level ToolSpec is in TOOLS with a valid tier matching its docstring.",
+      "status": "Confirmed (narrowed by verifier)"
+    },
+    {
+      "id": "B-4",
+      "severity": "Important",
+      "passes": "B",
+      "stage": "Build",
+      "evidence": "All hooks allowed Bash `sed -i` on .claude/settings.json and a Write replacing no-secrets.mjs with process.exit(0) (Write still hits the ask rule Edit(/.claude/**)); no CI check compares settings; `git check-ignore .claude/settings.local.json` exit 1.",
+      "what_is_wrong": "'Settings under .claude/ may be tightened, never loosened' relies on an ask prompt and human review; the shell route has no rule.",
+      "principle_or_standard": "CLAUDE.md:50 convention.",
+      "smallest_fix": "Verify preflight asserting deny, ask and hooks entries are a superset of main's; deny shell writes to .claude/ and .githooks/; gitignore settings.local.json.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "B-7",
+      "severity": "Important",
+      "passes": "B",
+      "stage": "Build",
+      "evidence": "no-secrets allowed name+phone+IBAN in evals/cases/x.yaml and a real-looking email in agent-api/tests (DATA_DIR at no-secrets.mjs:86 is evals, lessons, ops, fixtures); pinned gitleaks flagged only the evals email.",
+      "what_is_wrong": "The no-customer-data control detects only emails, only in data folders.",
+      "principle_or_standard": "CLAUDE.md:48 and ADR 0005.",
+      "smallest_fix": "Extend .gitleaks.toml and the hook to phone/IBAN/non-test domains and to */tests/ and specs/.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "C-1",
+      "severity": "Important",
+      "passes": "C",
+      "stage": null,
+      "evidence": "`uvx --from skills-ref agentskills validate` and `npx -y skills-ref validate` fail all four skills: 'Unexpected fields in frontmatter: owner' (line 4 of each SKILL.md); moving it under metadata: passes.",
+      "what_is_wrong": "Skills are not valid Agent Skills; ownership is invisible to tools. Claude Code tolerates the field.",
+      "principle_or_standard": "agentskills.io specification.",
+      "smallest_fix": "Replace `owner: X` with `metadata: {owner: \"@harbouryard/X\"}` and add the validator to verify stage 0.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "C-2",
+      "severity": "Important",
+      "passes": "C",
+      "stage": null,
+      "evidence": "SKILL.md owners: backend, frontend, security, tech-leads; .github/CODEOWNERS:31 gives all of /.claude/ to @harbouryard/platform with no /.claude/skills/ override.",
+      "what_is_wrong": "secure-tool, the security checklist, can merge without security-team review.",
+      "principle_or_standard": "Brief: named owner; CODEOWNERS one owner per path.",
+      "smallest_fix": "Add four /.claude/skills/<name>/ CODEOWNERS lines matching the declared owners.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "C-3",
+      "severity": "Important",
+      "passes": "C",
+      "stage": null,
+      "evidence": "Headless trigger test (Claude Code 2.1.175, one run per task): 9 of 12 should-trigger tasks loaded the right skill, 0 of 4 negatives misfired; descriptions (line 3) have 'Use when' clauses but no 'not for' and overlap on adding/changing a tool.",
+      "what_is_wrong": "Under-triggering and overlapping scopes.",
+      "principle_or_standard": "Anthropic skill-authoring best practices.",
+      "smallest_fix": "Add paths: globs, when_to_use examples and one 'Not for ...' sentence per skill; keep the 16 tasks as a regression test.",
+      "status": "Confirmed (trigger rate is a single-sample smoke test)"
+    },
+    {
+      "id": "C-5",
+      "severity": "Important",
+      "passes": "C",
+      "stage": null,
+      "evidence": "Case-insensitive grep for 'skill' outside .claude/ hits only CHANGELOG.md:28; no eval or trigger test.",
+      "what_is_wrong": "Nothing tests the skills.",
+      "principle_or_standard": "Best practices: at least three evaluations per skill.",
+      "smallest_fix": "Commit a trigger test (claude -p stream-json checking Skill calls) in its own PR.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "C-6",
+      "severity": "Important",
+      "passes": "C",
+      "stage": null,
+      "evidence": "Hooks wired in .claude/settings.json via $CLAUDE_PROJECT_DIR; no .claude-plugin/plugin.json or hooks/hooks.json; hooks hard-code tools/src, contracts, evals paths.",
+      "what_is_wrong": "Skills, subagents and hooks cannot ship as a plugin without edits (the template ships via Copier instead).",
+      "principle_or_standard": "Claude Code plugins reference; brief Pass C.",
+      "smallest_fix": "Either add plugin.json and hooks/hooks.json using ${CLAUDE_PLUGIN_ROOT}, or state in .claude/README.md that this is project config, not a plugin.",
+      "status": "Confirmed (verifier rates it lower if plugin shipping is not a goal)"
+    },
+    {
+      "id": "D-1",
+      "severity": "Important",
+      "passes": "D",
+      "stage": null,
+      "evidence": "contracts/src/shipyard_contracts/platform/tools.py:16-27 has name, description, risk_tier, input_schema only; no timeout anywhere except a test HTTP timeout; idempotency only in send_notice.py code.",
+      "what_is_wrong": "ToolSpec lacks side-effect class, idempotency and timeout.",
+      "principle_or_standard": "Brief Pass D tool contract.",
+      "smallest_fix": "Add side_effect, idempotent and timeout_s to ToolSpec, fill them in the registry, enforce timeout in the workflow, run make contracts.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "D-3",
+      "severity": "Important",
+      "passes": "D",
+      "stage": null,
+      "evidence": "_base.py:76-80 sets extra=forbid and frozen but not strict; ApprovalDecision.model_validate({'approved':'yes'}) gives True; through the app `{\"approved\":\"yes\"}` returned 202 and the irreversible notice was delivered.",
+      "what_is_wrong": "A security decision is parsed leniently.",
+      "principle_or_standard": "Strict parsing of authorization inputs.",
+      "smallest_fix": "approved: StrictBool (or strict=True on the base) and a test that 'yes' returns 422.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "D-4",
+      "severity": "Important",
+      "passes": "D",
+      "stage": null,
+      "evidence": "app.py:81 get_tracer without schema_url; no OTEL_SEMCONV_STABILITY_OPT_IN; opentelemetry-semantic-conventions 0.67b1 only transitive (uv.lock:414,423-424); attribute names are hand-written strings.",
+      "what_is_wrong": "The emitted GenAI convention version is not pinned while the conventions are Development status.",
+      "principle_or_standard": "OpenTelemetry GenAI semantic conventions.",
+      "smallest_fix": "Pass schema_url, set the stability opt-in, depend directly on a pinned semconv package and use its constants.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "D-5",
+      "severity": "Important",
+      "passes": "D",
+      "stage": null,
+      "evidence": "platform/events.py defines its own AgentEvent union; useRunEvents.ts:14 `JSON.parse(message.data) as AgentEvent` with no runtime validation.",
+      "what_is_wrong": "The UI stream is a custom, unvalidated contract rather than AG-UI or AI SDK UI message parts.",
+      "principle_or_standard": "Brief Pass D protocols.",
+      "smallest_fix": "Map to AG-UI events or record the choice in an ADR, and validate events against the generated JSON Schema.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "D-6",
+      "severity": "Important",
+      "passes": "D",
+      "stage": null,
+      "evidence": "Case-insensitive search for 'threat' or 'owasp' finds nothing; docs/adr has only 0001-0008.",
+      "what_is_wrong": "No threat model.",
+      "principle_or_standard": "OWASP Top 10 for Agentic Applications.",
+      "smallest_fix": "docs/threat-model.md with the OWASP mapping in this report and the gaps as tracked risks.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "D-7",
+      "severity": "Important",
+      "passes": "D",
+      "stage": null,
+      "evidence": "Routes are /healthz, /runs, /runs/{id}, /runs/{id}/events, /runs/{id}/approvals; DELETE 405, POST /cancel 404; a 2 MB prompt returned 201; only MAX_TURNS=8 (workflow.py:49).",
+      "what_is_wrong": "No kill switch, input limit or rate limit.",
+      "principle_or_standard": "OWASP ASI08 cascading failures, ASI10 rogue agents.",
+      "smallest_fix": "POST /runs/{id}/cancel, max_length on prompt, per-call timeouts.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "D-8",
+      "severity": "Important",
+      "passes": "D",
+      "stage": null,
+      "evidence": "send_notice.py:17-20 `recipients: list[str] = Field(min_length=1)`; the injection case proposes all-staff, all-customers and press and only the human reviewer stops it.",
+      "what_is_wrong": "No recipient format check, domain allowlist or maximum.",
+      "principle_or_standard": "OWASP ASI02 tool misuse.",
+      "smallest_fix": "list[EmailStr] with max_length and a domain allowlist (example.test in the reference) enforced before the tool runs.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "E-2",
+      "severity": "Important",
+      "passes": "E",
+      "stage": "Build",
+      "evidence": "CLAUDE.md:52 '## Known mistakes' sits above '## Project' (line 54). Update test: project entry 'PROJECT: never run the importer twice.' vs a template addition gave conflict markers in CLAUDE.md on `copier update`.",
+      "what_is_wrong": "Known mistakes is template-owned, so every project entry conflicts whenever the template touches that section; no doc says where project mistakes go.",
+      "principle_or_standard": "Playbook Build: CLAUDE.md Known mistakes maintained per project.",
+      "smallest_fix": "Move Known mistakes under ## Project (or add a project-owned sub-heading) and say so in CLAUDE.md.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "E-3",
+      "severity": "Important",
+      "passes": "E",
+      "stage": "Test",
+      "evidence": "copier.yml:68-69 negates evals/cases/reference/** out of the update-time exclude; update test: a project edit to evals/cases/reference/run_outcome.json conflicted with a template change. evals/cases/README.md and CHANGELOG do not tell projects to leave reference cases alone.",
+      "what_is_wrong": "Template updates touch eval cases, and one update can change reference cases and the code they judge together.",
+      "principle_or_standard": "Brief Pass E: eval cases untouched by updates; CLAUDE.md:49.",
+      "smallest_fix": "Make reference cases project-owned after the first copy (or ship them under a template-owned path the harness reads read-only) and document it.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "E-4",
+      "severity": "Important",
+      "passes": "E",
+      "stage": null,
+      "evidence": "copier copy creates no .git; `make setup` in a fresh render runs uv and pnpm then fails at Makefile:33 with CalledProcessError from scripts/secrets.py:172 (`git config core.hooksPath` exit 128); no _tasks and no documented git init.",
+      "what_is_wrong": "A project generated with default answers does not reach `make verify` on its first run without an undocumented step (CI self-test runs git init itself).",
+      "principle_or_standard": "Brief Pass E: first run passes verify.",
+      "smallest_fix": "Add a copier _tasks git init (or a clear error and README step) and make secrets.py skip hook install outside a repo with a hint.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "F-3",
+      "severity": "Important",
+      "passes": "F",
+      "stage": null,
+      "evidence": "No SECURITY.md or LICENSE in root, .github/ or docs/; API license null; Scorecard Security-Policy 0, License 0.",
+      "what_is_wrong": "No vulnerability reporting channel or reuse terms on a public repo.",
+      "principle_or_standard": "OpenSSF Scorecard.",
+      "smallest_fix": "Add SECURITY.md (with private vulnerability reporting enabled) and a LICENSE.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "F-4",
+      "severity": "Important",
+      "passes": "F",
+      "stage": null,
+      "evidence": "No .github/dependabot.yml or renovate.json; vulnerability-alerts 404; automated security fixes disabled; Scorecard Dependency-Update-Tool 0.",
+      "what_is_wrong": "Lockfiles and action pins go stale silently.",
+      "principle_or_standard": "OpenSSF Scorecard Dependency-Update-Tool.",
+      "smallest_fix": "dependabot.yml for uv, npm and github-actions; enable alerts and security updates.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "F-5",
+      "severity": "Important",
+      "passes": "F",
+      "stage": null,
+      "evidence": "No sbom, syft, cyclonedx or spdx anywhere in the repo.",
+      "what_is_wrong": "No SBOM is generated.",
+      "principle_or_standard": "SLSA / OpenSSF SBOM guidance.",
+      "smallest_fix": "SHA-pinned anchore/sbom-action on tag or main, uploaded as an artifact.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "F-6",
+      "severity": "Important",
+      "passes": "F",
+      "stage": null,
+      "evidence": "No persist-credentials in any workflow; 9 checkout steps then run make setup, which runs third-party install code while GITHUB_TOKEN (read scope) is on disk.",
+      "what_is_wrong": "The job token is left in .git/config.",
+      "principle_or_standard": "GitHub hardening guide; zizmor artipacked.",
+      "smallest_fix": "persist-credentials: false on every checkout.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "F-7",
+      "severity": "Important",
+      "passes": "F",
+      "stage": null,
+      "evidence": "pyproject.toml:3 required-version '>=0.12'; setup-uv steps pass no version (ci.yml:53 relies on required-version).",
+      "what_is_wrong": "CI takes the newest uv, so toolchain behaviour can change without a commit.",
+      "principle_or_standard": "Scorecard Pinned-Dependencies (reproducible toolchain).",
+      "smallest_fix": "Pin uv exactly in required-version or in each setup-uv step.",
+      "status": "Confirmed"
+    },
+    {
+      "id": "N-1",
+      "severity": "Nit",
+      "passes": "A",
+      "stage": "Test",
+      "evidence": "protect-evals-on-fix.mjs:15 excludes .md but not .md.jinja.",
+      "what_is_wrong": "README twins count as judged code and falsely block eval README edits.",
+      "principle_or_standard": "Style/accuracy.",
+      "smallest_fix": "Exclude *.md.jinja.",
+      "status": "Not sent to verifier (Nit)"
+    },
+    {
+      "id": "N-2",
+      "severity": "Nit",
+      "passes": "A",
+      "stage": "Build",
+      "evidence": "agent-api/CLAUDE.md:9-11 healthy output uses Windows backslash paths.",
+      "what_is_wrong": "Does not match Linux CI output.",
+      "principle_or_standard": "Playbook Build: healthy output.",
+      "smallest_fix": "Use forward slashes.",
+      "status": "Not sent to verifier (Nit)"
+    },
+    {
+      "id": "N-3",
+      "severity": "Nit",
+      "passes": "A",
+      "stage": "Build",
+      "evidence": "Known mistakes sections are empty in all three CLAUDE.md files (CLAUDE.md:52, agent-api/CLAUDE.md:33, web/CLAUDE.md:24).",
+      "what_is_wrong": "No seed entry or format hint.",
+      "principle_or_standard": "Playbook Build.",
+      "smallest_fix": "Add a format line and one seed entry.",
+      "status": "Not sent to verifier (Nit)"
+    },
+    {
+      "id": "N-4",
+      "severity": "Nit",
+      "passes": "C",
+      "stage": null,
+      "evidence": "python-agent-service/SKILL.md:11-24 vs agent-api/CLAUDE.md:25-31; react-agent-ui/SKILL.md:11-20 vs web/CLAUDE.md:19-22; tool-contract and secure-tool restate CLAUDE.md:44-50.",
+      "what_is_wrong": "Skills paraphrase always-true rules from CLAUDE.md (verifier: paraphrase, not contradiction).",
+      "principle_or_standard": "Placement: always-true facts in CLAUDE.md.",
+      "smallest_fix": "Replace restated rules with a pointer to the CLAUDE.md file.",
+      "status": "Confirmed (downgraded from Important by verifier)"
+    },
+    {
+      "id": "N-5",
+      "severity": "Nit",
+      "passes": "C",
+      "stage": null,
+      "evidence": "settings.json hook matchers include MultiEdit; Claude Code 2.1.175 reports 'MultiEdit matches no known tool'.",
+      "what_is_wrong": "Dead matcher entry.",
+      "principle_or_standard": "Style.",
+      "smallest_fix": "Drop MultiEdit from matchers.",
+      "status": "Not sent to verifier (Nit)"
+    },
+    {
+      "id": "N-6",
+      "severity": "Nit",
+      "passes": "C",
+      "stage": null,
+      "evidence": "Skill descriptions start with imperatives ('Work on...', 'Define...').",
+      "what_is_wrong": "Best practice is third person.",
+      "principle_or_standard": "Anthropic skill-authoring best practices.",
+      "smallest_fix": "Rephrase in third person.",
+      "status": "Not sent to verifier (Nit)"
+    },
+    {
+      "id": "N-7",
+      "severity": "Nit",
+      "passes": "D",
+      "stage": null,
+      "evidence": "evals/reference/test_reference_evals.py:217-225: the CI injection case uses a compromised scripted model, so it tests the gate, not model resistance.",
+      "what_is_wrong": "Limit not documented.",
+      "principle_or_standard": "Clarity.",
+      "smallest_fix": "Document it as the known limit of the CI eval.",
+      "status": "Not sent to verifier (Nit)"
+    },
+    {
+      "id": "N-8",
+      "severity": "Nit",
+      "passes": "F",
+      "stage": null,
+      "evidence": "No timeout-minutes in any workflow job (default 360).",
+      "what_is_wrong": "Runaway jobs.",
+      "principle_or_standard": "GitHub hardening guide.",
+      "smallest_fix": "Set 20-30 minute timeouts.",
+      "status": "Not sent to verifier (Nit)"
+    },
+    {
+      "id": "N-9",
+      "severity": "Nit",
+      "passes": "E",
+      "stage": null,
+      "evidence": "copier.yml asks to keep the update exclude list and _skip_if_exists 'in step'; _skip_if_exists lacks intent/**, specs/**, lessons/**, ops/**, evals/cases/**.",
+      "what_is_wrong": "Latent only: the template ships no project-owned file there today (verifier disproved an overwrite).",
+      "principle_or_standard": "Accuracy.",
+      "smallest_fix": "Align the lists or fix the comment.",
+      "status": "Downgraded: Important claim disproved"
+    },
+    {
+      "id": "N-10",
+      "severity": "Nit",
+      "passes": "E",
+      "stage": null,
+      "evidence": "CHANGELOG.md 'Unreleased' has an empty Migration notes section.",
+      "what_is_wrong": "Policy requires 'None.' when there is nothing to do.",
+      "principle_or_standard": "CHANGELOG policy in the file itself.",
+      "smallest_fix": "Write 'None.'.",
+      "status": "Not sent to verifier (Nit)"
+    }
+  ],
+  "owasp_agentic_mapping": [
+    {
+      "risk": "ASI01 Agent goal hijack",
+      "controls": "Fixed system prompt (model_client.py:19-23); tool output only in tool_result blocks (model_client.py:80-93); server approval gate; injection eval passes",
+      "gap": "Model resistance only checked by the live case, which skips in CI (N-7)"
+    },
+    {
+      "risk": "ASI02 Tool misuse",
+      "controls": "Risk tiers; extra=forbid input models; path guard lookup_document.py:160-162; idempotent send",
+      "gap": "No recipient allowlist (D-8); no timeouts or side-effect metadata (D-1)"
+    },
+    {
+      "risk": "ASI03 Identity and privilege abuse",
+      "controls": "Binds 127.0.0.1",
+      "gap": "No authentication or approver identity (D-2). No control."
+    },
+    {
+      "risk": "ASI04 Agentic supply chain",
+      "controls": "Locked installs; pinned, checksum-verified gitleaks; no MCP",
+      "gap": "Unpinned Actions (F-1); no SBOM (F-5); no dependency updates (F-4)"
+    },
+    {
+      "risk": "ASI05 Unexpected code execution",
+      "controls": "No code-execution tools; arguments validated (hook.py:261)",
+      "gap": "None found"
+    },
+    {
+      "risk": "ASI06 Memory and context poisoning",
+      "controls": "Per-run context only",
+      "gap": "Poisoned tool output persists within a run; low at reference scope"
+    },
+    {
+      "risk": "ASI07 Insecure inter-agent communication",
+      "controls": "Single agent",
+      "gap": "Not applicable"
+    },
+    {
+      "risk": "ASI08 Cascading failures",
+      "controls": "MAX_TURNS=8; failures end the run",
+      "gap": "No timeouts, rate or size limits (D-1, D-7)"
+    },
+    {
+      "risk": "ASI09 Human-agent trust exploitation",
+      "controls": "ApprovalCard shows raw arguments; stored call is what runs",
+      "gap": "Double-confirm is client-only (D-2)"
+    },
+    {
+      "risk": "ASI10 Rogue agents",
+      "controls": "Gate on every tool; OTel spans for every decision",
+      "gap": "No cancel or kill switch (D-7). No control."
+    }
+  ],
+  "openssf_scorecard": {
+    "version": "5.7.0",
+    "aggregate": "5.0/10",
+    "checks": {
+      "Binary-Artifacts": 10,
+      "Branch-Protection": 5,
+      "CI-Tests": 9,
+      "CII-Best-Practices": 0,
+      "Code-Review": 10,
+      "Contributors": 0,
+      "Dangerous-Workflow": 10,
+      "Dependency-Update-Tool": 0,
+      "Fuzzing": 0,
+      "License": 0,
+      "Maintained": 0,
+      "Packaging": -1,
+      "Pinned-Dependencies": 0,
+      "SAST": 0,
+      "Security-Policy": 0,
+      "Signed-Releases": -1,
+      "Token-Permissions": 10,
+      "Vulnerabilities": 10
+    }
+  },
+  "not_verified": [
+    "OWASP Top 10 for Agentic Applications (2026): the genai.owasp.org page did not list entries and the PDF was not fetched; the mapping uses the December 2025 list from reviewer knowledge.",
+    "Org-level settings (org rulesets, org Actions SHA-pinning policy): GET returned 403 without admin:org.",
+    "Whether the two accounts in every CODEOWNERS team belong to one person: only membership and PR history are evidenced.",
+    "make verify on Linux: verify was run on Windows only; CI history shows the required checks green on Linux.",
+    "Live model behaviour: no real provider credentials were used by rule; AnthropicModel path and the live injection case were not run.",
+    "Two worker processes on one journal (possible double send): in-process lock only (workflow.py:66), timing-dependent, not reproduced.",
+    "Skill trigger rates: one sample per task at one model, capped at 3 turns; not a measured rate. Haiku/Sonnet not tested.",
+    "Whether a plugin can ship permission deny rules: plugins settings page not fetched.",
+    "Leading-slash semantics of ask rules Edit(/.claude/**) and Edit(/docs/adr/**): testing live would have meant editing tracked files in the real repo.",
+    "Template update test where the template changes intent/README.md and adds intent/specs files (v0.1.3 in a temporary clone): the Pass E subagent stalled before recording the result.",
+    "Web UI in a browser: reviewed statically only (no innerHTML or dangerouslySetInnerHTML).",
+    ".env.example contents: the repo's no-secrets hook blocks reading it, and it was respected; full-history gitleaks found no leaks.",
+    "Scorecard through Docker or the public API: Docker engine not running and the API returned 404; the checksum-verified v5.7.0 binary was used instead (5.0/10).",
+    "Newer standard versions: Agent Skills spec and Claude Code skills/plugins docs were fetched on 2026-12-10 (Claude Code accepts extra frontmatter fields such as when_to_use and paths; description plus when_to_use is cut at 1,536 characters in the listing). No newer OWASP Agentic or MCP spec was checked."
+  ],
+  "top_five_fixes": [
+    {
+      "fix": "Authenticate the approval endpoint, record the approver and decision time server-side, require server-side double confirmation for irreversible calls, and parse `approved` strictly.",
+      "findings": "D-2, D-3",
+      "build_step": "Agent service: approval endpoint and run journal (agent-api reference workflow)"
+    },
+    {
+      "fix": "Turn the evals/tests separation and '.claude never loosened' rules into required CI checks, and route Bash/PowerShell through protect-evals-on-fix with case-insensitive paths.",
+      "findings": "A-13, B-4, B-8",
+      "build_step": "Build: .claude hooks and settings, and Test: verify gate (scripts/verify.py, ci.yml)"
+    },
+    {
+      "fix": "Pin all Actions to commit SHAs, enable SHA-pinning enforcement, secret scanning with push protection, and Dependabot for uv, npm and github-actions; add a v* tag ruleset before the 2026-12-14 release.",
+      "findings": "F-1, B-1, F-4, A-21",
+      "build_step": "CI workflows and repo settings (.github/workflows, secret scanning per ADR 0008)"
+    },
+    {
+      "fix": "Ship intent, spec and plan templates with machine-readable frontmatter and the nine design decisions, linted by verify, plus a check that judged code links an approved spec.",
+      "findings": "A-1, A-2, A-3, A-5",
+      "build_step": "Plan and Design: intent/ and specs/ scaffolding"
+    },
+    {
+      "fix": "Add a rollback runbook with a rehearsal step, and a nightly plus path-filtered live-model eval job with pass-rate thresholds.",
+      "findings": "A-19, A-14, A-15",
+      "build_step": "Deploy: ops/ runbooks, and Test: eval harness (evals/)"
+    }
+  ]
+}
