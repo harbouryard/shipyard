@@ -291,6 +291,7 @@ def test_loop_workflow_containment(name: str) -> None:
     assert inputs["github_token"] == "${{ github.token }}", name
     args = inputs["claude_args"]
     assert "--allowedTools" in args and "--max-turns" in args, name
+    assert "--model ${{ vars.PLAYBOOK_MODEL || 'claude-opus-5-5' }}" in args, name
     for banned in ("git push", "git commit", "gh ", "Bash(*", "Bash(make:*"):
         assert banned not in args, f"{name}: agent may run {banned!r}"
     assert "PLAYBOOK_AGENT_TOKEN" not in json.dumps(agent[0]), name

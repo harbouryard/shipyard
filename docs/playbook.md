@@ -68,6 +68,10 @@ still work locally.
 
 ## Cost and limits
 
+- The model is `claude-opus-5-5`. To change it for all three workflows, set
+  the repository variable `PLAYBOOK_MODEL`, for example
+  `gh variable set PLAYBOOK_MODEL --body claude-haiku-5-5` for a cheap trial
+  run.
 - One spec pass per new intent (at most 40 turns), and one build per
   approval (at most 120 turns). There is one review per push to a PR that is
   not a draft (at most 40 turns); keep a PR as a draft while you iterate.
