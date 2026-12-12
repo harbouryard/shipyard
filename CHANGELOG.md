@@ -46,7 +46,15 @@ routine steps for any release that touches a manifest are:
     make contracts                   # if platform models changed
     make ci
 
-## Unreleased
+## 0.3.0 - 2026-12-12
+
+Simplicity review of 2026-12-11, P1 to P5 (ADRs 0010 to 0014): one CI verify
+job, two fewer hooks, one tool skill, no wrapper subagents, and one owner
+team plus docs reviewers.
+No result control is removed: each removed hook or CI job duplicated a
+required check or a test, and the skill and subagent text moved into
+`CLAUDE.md` files. Update from 0.2.0, and read its migration notes first if
+you come from 0.1.0.
 
 **Breaking:**
 
