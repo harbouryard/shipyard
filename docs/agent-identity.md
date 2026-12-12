@@ -69,3 +69,14 @@ It must not list `last_push_approval` or `agent_identity`. It reads what GitHub 
 - admins not enforced;
 - a pending team invitation;
 - an admin or maintain role.
+
+## 6. Let the playbook workflows use the bot
+
+The playbook loop (`docs/playbook.md`, ADR 0016) pushes branches and opens pull requests as the bot, so that CI runs on them and a person must approve them. Store the bot's token from step 1 as a repository secret:
+
+```sh
+gh secret set PLAYBOOK_AGENT_TOKEN --repo ORG/REPO   # paste the bot's token
+gh secret set ANTHROPIC_API_KEY --repo ORG/REPO      # the model key
+```
+
+Only the workflows' deterministic push step reads `PLAYBOOK_AGENT_TOKEN`; the agent step never sees it.
