@@ -52,6 +52,8 @@ routine steps for any release that touches a manifest are:
 
 - `.github/path-filters.json` and `make filters` are removed.
 - The `tool-risk-tier` hook is removed.
+- Four skills become one, and the `verifier` and `eval-runner` subagents are
+  removed.
 
 See the migration notes.
 
@@ -75,6 +77,13 @@ See the migration notes.
   which now also tests a tier changed with `object.__setattr__`. Removing a
   hook loosens `.claude/settings.json`, so this went through the platform
   approval process.
+- **Breaking:** the `python-agent-service`, `react-agent-ui`, `secure-tool`
+  and `tool-contract` skills (ADR 0012). Their area rules are in
+  `agent-api/CLAUDE.md` and `web/CLAUDE.md`. The tool rules are in one new
+  `tool-change` skill, which keeps every step and all 9 security checklist
+  items.
+- **Breaking:** the `verifier` and `eval-runner` subagents (ADR 0012). Their
+  reporting rules are in the root `CLAUDE.md`. `contract-checker` stays.
 
 ### Migration notes
 
@@ -87,6 +96,10 @@ See the migration notes.
    registrations. If your project changed `.claude/settings.json`, resolve the
    conflict by deleting both `tool-risk-tier` entries. A tier mistake now shows
    up in `make verify` rather than when the file is written.
+4. `copier update` removes the four old skills and the two subagents, and adds
+   `.claude/skills/tool-change/`. If your project's `## Project` sections or
+   prompts name an old skill or subagent, point them at `tool-change` or the
+   commands in `CLAUDE.md`.
 
 ## 0.2.0 - 2026-12-12
 

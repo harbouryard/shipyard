@@ -29,6 +29,8 @@ The skip is the live eval, which needs `ANTHROPIC_API_KEY`. Without a key, the s
 - Tool output goes back to the model only as a `tool_result`. It never goes into the system prompt or the user turn.
 - Spans carry no content: no prompt, document or argument text goes into span attributes or events.
 - Tests and evals use `ScriptedModel`. No test may need an API key or the network.
+- Contract types come from `contracts/`. If one is missing, add it to the model and run `make contracts`.
+- Each change comes with a test under `agent-api/tests/`. Then run `make verify PACKAGE=agent-api` and `make evals`, and read each verdict. If an eval needs changing, that change goes in a separate pull request.
 
 ## Project
 

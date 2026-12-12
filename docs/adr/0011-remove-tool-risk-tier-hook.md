@@ -38,7 +38,7 @@ Python spellings before every tool write:
    changed with `object.__setattr__`, so all four of the review's bypasses are
    tested by name.
 3. The tier written in a tool's docstring becomes reviewed guidance
-   (`secure-tool` skill, item 1), not an automatic check.
+   (`tool-change` skill, checklist item 1), not an automatic check.
 
 This removes a hook, which CLAUDE.md treats as loosening `.claude/` settings.
 It is allowed only through the platform approval process: this ADR, and a
