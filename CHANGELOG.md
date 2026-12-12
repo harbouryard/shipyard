@@ -48,8 +48,12 @@ routine steps for any release that touches a manifest are:
 
 ## Unreleased
 
-**Breaking:** `.github/path-filters.json` and `make filters` are removed. See
-the migration notes.
+**Breaking:**
+
+- `.github/path-filters.json` and `make filters` are removed.
+- The `tool-risk-tier` hook is removed.
+
+See the migration notes.
 
 ### Changed
 
@@ -63,6 +67,15 @@ the migration notes.
   every changed file is inside a package. Any other change runs them, and CI
   always does.
 
+### Removed
+
+- **Breaking:** the `tool-risk-tier` Claude Code hook, its PreToolUse and
+  PostToolUse registrations and its fixtures (ADR 0011). Tool tiers are
+  checked on the `ToolSpec` objects by `tools/tests/test_tool_tiers.py`,
+  which now also tests a tier changed with `object.__setattr__`. Removing a
+  hook loosens `.claude/settings.json`, so this went through the platform
+  approval process.
+
 ### Migration notes
 
 1. Run `copier update --trust`. It removes `.github/path-filters.json`. If
@@ -70,6 +83,10 @@ the migration notes.
    single `verify` job.
 2. If branch protection or a ruleset requires a per-package job such as
    `verify (web)`, remove it: only `verify` remains.
+3. `copier update` removes `.claude/hooks/tool-risk-tier.mjs` and its
+   registrations. If your project changed `.claude/settings.json`, resolve the
+   conflict by deleting both `tool-risk-tier` entries. A tier mistake now shows
+   up in `make verify` rather than when the file is written.
 
 ## 0.2.0 - 2026-12-12
 
