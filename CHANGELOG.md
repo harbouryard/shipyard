@@ -46,6 +46,56 @@ routine steps for any release that touches a manifest are:
     make contracts                   # if platform models changed
     make ci
 
+## 0.4.0 - Unreleased
+
+Simplicity review of 2026-12-11, wave 3 (ADR 0015). The work loop gets its
+formats and checks: intent, spec and plan templates linted by `make verify`;
+code that must cite a spec approved on main; and a review checklist, a lesson
+template, a threat model and a source-of-truth register. Update from 0.3.0.
+
+**Breaking:** a pull request that changes judged code (`agent-api/`,
+`tools/`, `contracts/`, `web/`) now fails `pr rules` unless one of its
+commits carries the trailer `Spec: specs/<id>`, naming a spec that is
+approved, with a plan, on main. See the migration notes.
+
+### Added
+
+- `intent/TEMPLATE.md`, `specs/TEMPLATE.md` (nine design-decision headings
+  plus Concerns) and `specs/PLAN_TEMPLATE.md` (Files, Order, Risks, Proof).
+- `scripts/doc_lint.py`, run in verify preflight. It fails on an intent with
+  a missing or empty key, and on a spec folder with a missing or empty
+  section, a missing `plan.md` or a bad `status`.
+- **Breaking:** the `pr rules` rule `spec-not-approved` (ADR 0015). Healthy
+  output now ends `pr rules passed: 5 rule(s), ...`. No label passes it.
+  `make verify` prints a notice instead of failing.
+- `REVIEW.md`: a four-pass review checklist with two severities.
+- `lessons/TEMPLATE.md`, and the incident → lesson → regression-check loop in
+  `lessons/README.md`.
+- `docs/threat-model.md`, and a source-of-truth register in `docs/README.md`.
+
+### Changed
+
+- `specs/reference/` uses the new format, with `status: approved`.
+- `CLAUDE.md` says to land an approved spec before code, to read the
+  `lessons/` entries for an area, and to review with `REVIEW.md`.
+
+### Migration notes
+
+1. Run `copier update --trust`. The templates and `lessons/TEMPLATE.md` are
+   template-owned; your own `intent/`, `specs/` and `lessons/` files are not
+   touched.
+2. Run `make verify`. If `doc lint` fails on a spec folder you already have,
+   add the missing sections and a `status` (copy `specs/TEMPLATE.md`).
+3. **Before** your next code pull request, merge an approved spec for it. For
+   dependency bumps, write and approve one small maintenance spec, for
+   example `specs/maintenance/`, that says what counts as maintenance. The
+   template repository's own maintenance spec is not copied: your project
+   approves its own.
+4. Add the trailer to a commit on each code branch:
+   `git commit --allow-empty --trailer 'Spec: specs/<id>'`. For a Dependabot
+   pull request, a reviewer pushes that commit.
+5. Run `make ci`. It ends `pr rules passed: 5 rule(s), ...`.
+
 ## 0.3.0 - 2026-12-12
 
 Simplicity review of 2026-12-11, P1 to P5 (ADRs 0010 to 0014): one CI verify
