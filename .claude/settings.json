@@ -123,12 +123,6 @@
         ]
       },
       {
-        "matcher": "Edit|Write|NotebookEdit|Bash|PowerShell",
-        "hooks": [
-          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-evals-on-fix.mjs\"", "timeout": 5 }
-        ]
-      },
-      {
         "matcher": "Read|Edit|Write|NotebookEdit|Grep|Glob|Bash|PowerShell",
         "hooks": [
           { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/no-secrets.mjs\"", "timeout": 5 }
@@ -146,12 +140,6 @@
         "matcher": "Bash|PowerShell",
         "hooks": [
           { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-generated.mjs\"", "timeout": 60 }
-        ]
-      },
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-evals-on-fix.mjs\"", "timeout": 5 }
         ]
       },
       {

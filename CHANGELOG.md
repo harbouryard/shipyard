@@ -54,6 +54,7 @@ routine steps for any release that touches a manifest are:
 - The `tool-risk-tier` hook is removed.
 - Four skills become one, and the `verifier` and `eval-runner` subagents are
   removed.
+- The `protect-evals-on-fix` hook is removed. Make `pr rules` live first.
 
 See the migration notes.
 
@@ -88,6 +89,12 @@ See the migration notes.
   items.
 - **Breaking:** the `verifier` and `eval-runner` subagents (ADR 0012). Their
   reporting rules are in the root `CLAUDE.md`. `contract-checker` stays.
+- **Breaking:** the `protect-evals-on-fix` Claude Code hook, its registrations,
+  fixtures and `scripts/tests/test_evals_guardrail.py` (ADR 0014). The
+  required `pr rules` check enforces evals separation on the pull request
+  diff, and `make verify` runs the same rule on committed changes. `make evals`
+  now runs on any branch. Removing a hook loosens `.claude/settings.json`, so
+  this went through the platform approval process.
 
 ### Migration notes
 
@@ -108,6 +115,13 @@ See the migration notes.
    it. Folder READMEs now name `maintainers` (or `docs-owners`); if your
    project uses other teams, keep your Owner lines when you resolve the
    conflict, and make sure they match your CODEOWNERS.
+6. **Before** you take this update, make `pr rules` live in your repository
+   (ADR 0014): allow `pull_request_target` in the Actions policy, require the
+   `pr rules` check on main, and list your platform owners in
+   `.github/platform-owners`. Check it on a throwaway pull request that
+   changes `evals/` and code together: it must fail. Until then the
+   `protect-evals-on-fix` hook is your only separation control, so do not
+   update past it.
 
 ## 0.2.0 - 2026-12-12
 

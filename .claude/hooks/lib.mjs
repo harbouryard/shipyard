@@ -490,8 +490,8 @@ export { existsSync, readdirSync };
 
 // --- What a shell command may write --------------------------------------------
 //
-// Shared by the hooks that guard paths against writes (protect-generated,
-// protect-evals-on-fix). The reader list is an allowlist:
+// Used by the hook that guards paths against writes (protect-generated).
+// The reader list is an allowlist:
 // every program not on it counts as a writer, so a new alias or tool (sc, ac,
 // ni, perl -i, python -c) is a writer by default. Words are judged as the
 // filesystem will see them: braces expanded, globs matched against the files
