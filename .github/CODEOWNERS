@@ -1,32 +1,18 @@
-# One owner per path. Each owner is a team that needs write access
-# to the repo and at least two members, so an author's PR can be approved.
-# Add a line here for every new top-level folder when it is scaffolded.
-# Last matching pattern wins, so the catch-all comes first and
-# sub-paths come after their parent.
+# Owners. Each owner is a team that needs write access to the repo and at
+# least two members, so an author's PR can be approved by someone else. The
+# agent's bot account is in no team named here (docs/agent-identity.md).
+# Last matching pattern wins, so the catch-all comes first.
+#
+# One team owns everything while every area has the same human reviewers
+# (ADR 0013). Add a line only where the reviewers really differ.
 
-*                     @harbouryard/maintainers
-/.github/             @harbouryard/maintainers
-/scripts/             @harbouryard/maintainers
-/copier.yml           @harbouryard/maintainers
-/.gitleaks.toml       @harbouryard/security
-/.githooks/           @harbouryard/security
-/scripts/secrets.py   @harbouryard/security
-/.github/workflows/secrets.yml @harbouryard/security
-/docs/                @harbouryard/docs-owners
-/docs/adr/            @harbouryard/tech-leads
+*                        @harbouryard/maintainers
 
-/intent/              @harbouryard/product-owners
-/specs/               @harbouryard/tech-leads
+# Docs other than ADRs have their own reviewers.
+/docs/                   @harbouryard/docs-owners
+/docs/adr/               @harbouryard/maintainers
 
-/agent-api/           @harbouryard/backend
-/web/                 @harbouryard/frontend
-/contracts/           @harbouryard/tech-leads
-/tools/               @harbouryard/security
-
-/evals/               @harbouryard/security
-/evals/cases/         @harbouryard/product-owners
-
-/ops/                 @harbouryard/platform
-/lessons/             @harbouryard/service-owners
-/.claude/             @harbouryard/platform
-/.github/platform-owners @harbouryard/platform
+# Kept explicit: the logins in platform-owners approve hook and settings
+# changes, so the file stays with the team that owns .claude/ (pr_rules.py).
+/.claude/                @harbouryard/maintainers
+/.github/platform-owners @harbouryard/maintainers

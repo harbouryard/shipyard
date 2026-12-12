@@ -297,9 +297,17 @@ def test_owners_file_lists_logins() -> None:
     assert logins, "no platform owner listed"
     assert all(re.fullmatch(r"[A-Za-z0-9-]+", x) for x in logins), logins
     codeowners = (ROOT / ".github" / "CODEOWNERS").read_text(encoding="utf-8")
-    assert re.search(
-        r"^/\.github/platform-owners\s+@\S+/platform\s*$", codeowners, re.M
-    ), "CODEOWNERS does not give .github/platform-owners to the platform team"
+
+    def owner(pattern: str) -> str | None:
+        found = re.search(rf"^{re.escape(pattern)}\s+(@\S+)\s*$", codeowners, re.M)
+        return found.group(1) if found else None
+
+    assert owner("/.github/platform-owners"), (
+        "CODEOWNERS names no owner for .github/platform-owners"
+    )
+    assert owner("/.github/platform-owners") == owner("/.claude/"), (
+        "CODEOWNERS must give .github/platform-owners to the team that owns .claude/"
+    )
 
 
 # --- the CI job -------------------------------------------------------------

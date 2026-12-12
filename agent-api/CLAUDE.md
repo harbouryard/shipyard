@@ -2,14 +2,10 @@
 
 ## Commands
 
-`make verify PACKAGE=agent-api`: the gate for this package. Healthy:
+`make verify PACKAGE=agent-api`: the gate for this package. Healthy output ends:
 
-    packages: agent-api
     $ pytest agent-api/tests
-    agent-api\tests\reference\test_reference_e2e.py ..                [ 16%]
-    agent-api\tests\reference\test_reference_workflow.py .........    [ 91%]
-    agent-api\tests\test_agent_api_smoke.py .                         [100%]
-    ============================= 12 passed in 9.20s ==============================
+    ============================= N passed in ...s ==============================
     verify passed: stages 0-5
 
 `make evals`: run each case in `evals/cases/` through the real workflow, using a scripted model. Healthy output gives one verdict per case, then:
