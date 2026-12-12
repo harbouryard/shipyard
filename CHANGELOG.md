@@ -46,7 +46,7 @@ routine steps for any release that touches a manifest are:
     make contracts                   # if platform models changed
     make ci
 
-## 0.2.0 - 2026-12-11
+## 0.2.0 - 2026-12-12
 
 **Security:** in `v0.1.0`, anyone who could reach the agent API could approve
 a tool call, because the approval endpoint did not authenticate the caller.
@@ -101,9 +101,9 @@ See the migration notes.
   a green CI. The docs no longer call `make verify` the only gate.
 - A Copier task that runs `git init --initial-branch=main` on the first copy,
   so `make setup` and `make ci` pass in a fresh project with no other step.
-
 - A `pr rules` check (`scripts/pr_rules.py`, `.github/workflows/pr-rules.yml`)
   that compares each pull request with main. It fails when the PR changes:
+
   - `evals/` together with the code the evals judge
   - `.claude/settings.json` so that its deny, ask or hooks entries are no
     longer a superset of main's
@@ -209,11 +209,13 @@ See the migration notes.
 ### Added
 
 - The template can be used with Copier. It asks two questions:
+
   - `project_name`: the name of the root `package.json`
   - `github_org`: the organisation in `.github/CODEOWNERS` and in each area
     README's Owner line. It has no default, so every project names its own.
 - Path ownership is set in `copier.yml`. Updates never write these
   project-owned paths:
+
   - `contracts/src/shipyard_contracts/domain/`
   - `.github/CODEOWNERS`
   - `.env.example`
