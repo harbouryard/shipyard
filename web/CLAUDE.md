@@ -20,6 +20,7 @@
 - The UI does not enforce approval; the server does. The irreversible double-confirm only guards against misclicks. Never treat a client-side check as the gate, and never send a decision the user did not click.
 - Tool output, model text and tool arguments are untrusted data. Render them as text, never as HTML, and never use them as URLs or to build markup.
 - Test events and fixtures are synthetic. Addresses use `example.test`.
+- Each change comes with a `*.test.ts` beside it. Use the quick loop while you work, and run `make verify PACKAGE=web` before you push.
 
 ## Project
 
