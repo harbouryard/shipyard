@@ -217,6 +217,20 @@ TEMPLATE_ONLY_ALLOWED = (
 )
 
 
+# The playbook workflows (ADR 0016) are automation, not checks: they decide
+# what to act on and reject an agent's forbidden changes with these two
+# stdlib scripts, and lint what the agent wrote. Their verify goes through
+# `make ci CHECK=verify` like any other.
+PLAYBOOK_WORKFLOWS = ("playbook-spec.yml", "playbook-build.yml")
+PLAYBOOK_ALLOWED = (
+    re.compile(
+        r"uv run --no-project python scripts/playbook\.py "
+        r"(intents|approved|check-paths)\b"
+    ),
+    re.compile(r"^uv run --no-project python scripts/doc_lint\.py$"),
+)
+
+
 def all_jobs() -> list[tuple[Path, str, dict[str, Any]]]:
     out = []
     for wf in WORKFLOWS:
@@ -233,6 +247,10 @@ def test_workflows_start_checks_only_through_make_ci() -> None:
             for line in run_lines(step):
                 if wf.name in template_only and any(
                     a.search(line) for a in TEMPLATE_ONLY_ALLOWED
+                ):
+                    continue
+                if wf.name in PLAYBOOK_WORKFLOWS and any(
+                    a.search(line) for a in PLAYBOOK_ALLOWED
                 ):
                     continue
                 if any(p.search(line) for p in STARTS_A_CHECK):

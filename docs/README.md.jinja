@@ -19,6 +19,8 @@ only review stands behind it. `threat-model.md` maps the trust boundaries.
 | Tool risk tier | `ToolSpec` in `tools/` | maintainers | Build | Approval gate | `tools/tests/test_tool_tiers.py` |
 | Eval cases | `evals/cases/` | maintainers | Test | `make evals` | `pr rules` `evals-with-judged-code` |
 | Review checklist | `REVIEW.md` | maintainers | Any | Review | NONE |
+| Loop skills | `.claude/skills/{intent,spec,build,review,lesson}/` | maintainers | — | Every stage | `scripts/tests/test_playbook.py` |
+| Loop workflows | `.github/workflows/playbook-*.yml` | maintainers | — | Merge of an intent or approved spec; every PR | `test_playbook.py`, zizmor, workflow hardening tests |
 | Decisions | `docs/adr/` | maintainers | Any | Everyone | `pr rules` `accepted-adr-edited` |
 | Threat model | `docs/threat-model.md` | docs-owners | Design, Review | Review | NONE |
 | Lessons | `lessons/` | maintainers | Maintain | Plan, Build | Secret scan only; content NONE |

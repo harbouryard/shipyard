@@ -24,6 +24,7 @@
 - A change under `evals/` never goes in the same pull request as the code it judges.
 - **Code needs an approved spec on main first.** Write `intent/<id>.md` from `intent/TEMPLATE.md`, then `specs/<id>/` from `specs/TEMPLATE.md` and `specs/PLAN_TEMPLATE.md`; `make verify` lints them. A pull request that changes `agent-api/`, `tools/`, `contracts/` or `web/` needs a commit with the trailer `Spec: specs/<id>`, naming a spec merged to main with `status: approved` (ADR 0015).
 - Before working in an area, read its `lessons/` entries. Review pull requests with `REVIEW.md`.
+- **The loop runs on skills.** Use `/intent`, `/spec`, `/build`, `/review` and `/lesson` for each step; with the secrets set, the playbook workflows run spec and build after a person merges (`docs/playbook.md`, ADR 0016). Never push, merge or approve for a person.
 - Settings under `.claude/` may be tightened, never loosened: don't remove or relax a hook or a deny rule.
 - **Check before you say it is done, and report what the check said.** Run `make verify-fast` (or `make verify PACKAGE=<pkg>`), and `make evals` after a change to `agent-api/` or `tools/`. On a failure, quote the `verify FAILED at stage [n/5]` line, the smallest excerpt that shows the error, and each file and line to fix; on a format failure, check for CRLF line endings. A live eval skipped because no model key is set is healthy. When an eval fails, look for the cause in the code: never change the case, threshold or golden answer to make it pass.
 

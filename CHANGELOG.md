@@ -46,7 +46,44 @@ routine steps for any release that touches a manifest are:
     make contracts                   # if platform models changed
     make ci
 
-## 0.4.0 - Unreleased
+## 0.5.0 - Unreleased
+
+The playbook loop (ADR 0016). An engineer writes an intent and approves each
+step by merging. Skills and three workflows write the spec and plan, the
+code, tests and evals, and an advisory review. Off until two secrets are set.
+Update from 0.4.0.
+
+### Added
+
+- Skills `intent`, `spec`, `build`, `review` and `lesson` in
+  `.claude/skills/`. They work in a local Claude Code session and headless.
+- `playbook-spec`: an intent merged on main gets a spec PR.
+- `playbook-build`: a spec merged with `status: approved` gets a code PR
+  carrying `Spec: specs/<id>`, plus a separate draft evals PR.
+- `playbook-review`: an advisory review comment on each same-repository PR
+  that is not a draft.
+- `scripts/playbook.py`: works out which intents and specs to act on, and
+  rejects agent changes to guarded paths.
+- `docs/playbook.md`: how to use and set up the loop.
+
+### Changed
+
+- `ops/README.md` no longer promises files the template does not ship.
+- `CLAUDE.md`, `README.md`, the threat model and the source-of-truth register
+  describe the loop.
+
+### Migration notes
+
+1. Run `copier update --trust`, then `make verify`.
+2. To turn the loop on, follow `docs/playbook.md`: create the bot
+   (`docs/agent-identity.md`), then add the `ANTHROPIC_API_KEY` and
+   `PLAYBOOK_AGENT_TOKEN` repository secrets. Without them the workflows
+   print a notice and do nothing.
+
+## 0.4.0 - 2026-12-12
+
+(Tagged before this date was written: the `v0.4.0` tag's copy of this file
+says "Unreleased".)
 
 Simplicity review of 2026-12-11, wave 3 (ADR 0015). The work loop gets its
 formats and checks: intent, spec and plan templates linted by `make verify`;
