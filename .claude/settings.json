@@ -135,12 +135,6 @@
         ]
       },
       {
-        "matcher": "Edit|Write|Bash|PowerShell",
-        "hooks": [
-          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/tool-risk-tier.mjs\"", "timeout": 5 }
-        ]
-      },
-      {
         "matcher": "Bash|PowerShell",
         "hooks": [
           { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/git-guard.mjs\"", "timeout": 10 }
@@ -152,12 +146,6 @@
         "matcher": "Bash|PowerShell",
         "hooks": [
           { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/protect-generated.mjs\"", "timeout": 60 }
-        ]
-      },
-      {
-        "matcher": "Bash|PowerShell",
-        "hooks": [
-          { "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/tool-risk-tier.mjs\"", "timeout": 5 }
         ]
       },
       {

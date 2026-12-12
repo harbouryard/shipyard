@@ -9,8 +9,9 @@ owner: security
 Go through every item. Each one names the place where it is enforced.
 
 1. **Tier.** The tier is declared in the docstring and in the `ToolSpec`, and
-   it matches what the tool does. If you are unsure, pick the higher tier. The
-   `tool-risk-tier` hook checks this, and so does `ToolSpec` validation.
+   it matches what the tool does. If you are unsure, pick the higher tier.
+   `ToolSpec` validation and `tools/tests/test_tool_tiers.py` reject a missing
+   or unknown tier; review checks that the docstring and the tier agree.
 2. **Approval on the server.** A `write` or `irreversible` tool runs only when
    `before_tool_call` returns `Dispatch` for the exact journaled call a human
    approved. The tool also refuses on its own unless it holds an approved

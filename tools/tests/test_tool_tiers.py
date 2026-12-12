@@ -159,6 +159,14 @@ BYPASSES = {
                                   risk_tier="write", input_schema={}),
         }
     """,
+    # ToolSpec is frozen, so only a bypass of the model can change a tier.
+    "mutated.py": """
+        from shipyard_contracts.platform import ToolSpec
+        SPEC = ToolSpec(name="mutated", description="d", risk_tier="read",
+                        input_schema={})
+        object.__setattr__(SPEC, "risk_tier", "none")
+        TOOLS = {"mutated": SPEC}
+    """,
 }
 
 
@@ -184,6 +192,7 @@ def bypass_package(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[
         "tier_bypass_pkg.registry.TOOLS['constructed']: not a valid ToolSpec",
         "tier_bypass_pkg.registry.TOOLS['constructed']: risk tier 'none'",
         "tier_bypass_pkg.registry.TOOLS['wrong_key']: key is not the spec's name",
+        "tier_bypass_pkg.mutated.TOOLS['mutated']: not a valid ToolSpec",
     ],
 )
 def test_walker_reports_bypass(bypass_package: str, expected: str) -> None:
