@@ -197,6 +197,9 @@ def stages(
             # settings, hooks, accepted ADRs): the `pr rules` check, without
             # labels. Skips itself when there is no main to compare with.
             + when(pkgs, [sys.executable, "scripts/pr_rules.py", "--local"])
+            # Intent files and spec folders against their templates (review
+            # A-1, A-2, A-5): a missing key, heading or plan fails here.
+            + when(pkgs, [sys.executable, "scripts/doc_lint.py"])
             # Fails on any action not pinned to a commit SHA (review F-1) and on
             # checkouts that keep the job token on disk (F-6).
             + when(
