@@ -225,7 +225,7 @@ PLAYBOOK_WORKFLOWS = ("playbook-spec.yml", "playbook-build.yml")
 PLAYBOOK_ALLOWED = (
     re.compile(
         r"uv run --no-project python scripts/playbook\.py "
-        r"(intents|approved|check-paths)\b"
+        r"(intents|approved|check-paths|ready (spec|build))\b"
     ),
     re.compile(r"^uv run --no-project python scripts/doc_lint\.py$"),
 )
