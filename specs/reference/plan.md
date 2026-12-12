@@ -1,5 +1,7 @@
 # Reference agent: plan
 
+## Files
+
 Everything new lives in folders named `reference/`:
 
 | Folder | Holds |
@@ -15,7 +17,27 @@ Everything new lives in folders named `reference/`:
 
 Contracts are unchanged. Tool input models stay in tools/reference.
 
-## Running it
+## Order
+
+evals/ must not change in the same pull request as the code it judges, so
+this lands as two PRs:
+
+1. specs, tools, agent-api, web, their tests and the dependency changes;
+2. evals/reference, evals/cases/reference and the `make evals` target.
+
+## Risks
+
+- A tool runs without approval. Contained by the server gate in
+  `before_tool_call` and by `send_notice` refusing on its own; the approval
+  tests and the injection eval fail if either is bypassed.
+- A notice is delivered twice after a restart. `send_notice` dedupes on
+  `tool_call.id`, and the E2E kills and restarts the server mid-run.
+- Prompt or document text leaks into traces. The E2E asserts that spans carry
+  no content.
+- The reference agent becomes load-bearing for projects. Everything lives in
+  `reference/` folders, and the last section says how to delete it.
+
+## Proof
 
     make test                                   # includes the E2E
     uv run pytest agent-api/tests/reference/test_reference_e2e.py -s -v
@@ -39,11 +61,3 @@ Contracts are unchanged. Tool input models stay in tools/reference.
 3. Run `uv lock`, `pnpm install` and `make verify`.
 
 The `make evals` target is generic and stays.
-
-## Landing order
-
-evals/ must not change in the same pull request as the code it judges, so
-this lands as two PRs:
-
-1. specs, tools, agent-api, web, their tests and the dependency changes;
-2. evals/reference, evals/cases/reference and the `make evals` target.

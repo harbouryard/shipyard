@@ -82,7 +82,10 @@ _exclude:
     ops/**
     evals/cases/**
     !intent/README.md
+    !intent/TEMPLATE.md
     !specs/README.md
+    !specs/TEMPLATE.md
+    !specs/PLAN_TEMPLATE.md
     !specs/reference/
     !specs/reference/**
     !lessons/README.md
