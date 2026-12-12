@@ -75,6 +75,9 @@ TEMPLATE_ONLY = {
     "scripts/tests/test_template_mechanics.py",
     "specs/maintenance/spec.md",
     "specs/maintenance/plan.md",
+    "intent/playbook-loop.md",
+    "specs/playbook-loop/spec.md",
+    "specs/playbook-loop/plan.md",
     "{{ _copier_conf.answers_file }}.jinja",
 }
 ANSWERS = ".copier-answers.yml"

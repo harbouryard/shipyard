@@ -60,6 +60,9 @@ _exclude:
   # The template repository's own maintenance spec (ADR 0015): a project
   # writes and approves its own.
   - specs/maintenance
+  # The template repository's own work items: they describe the template.
+  - intent/playbook-loop.md
+  - specs/playbook-loop
   # Tests that judge the template-only LICENSE and SECURITY.md.
   - scripts/tests/test_repo_security_settings.py
   - scripts/tests/fixtures/repo-settings/hardened.json
