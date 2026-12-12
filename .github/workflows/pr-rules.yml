@@ -1,7 +1,7 @@
 # The `pr rules` required check (review 2026-12-10: A-13, B-4, B-8). Runs
 # scripts/pr_rules.py on what a pull request changes since it left main:
-# evals with the code they judge, loosened .claude settings, changed hooks
-# and edited accepted ADRs, through `make ci CHECK=pr-rules`. `make verify`
+# evals with the code they judge, loosened .claude settings, changed hooks,
+# edited accepted ADRs and judged code without an approved spec, through `make ci CHECK=pr-rules`. `make verify`
 # runs the same script with --local.
 #
 # pull_request_target on purpose: the workflow, the Makefile and the script

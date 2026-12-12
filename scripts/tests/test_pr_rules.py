@@ -1,4 +1,4 @@
-"""The "pr rules" check (review 2026-12-10: A-13, B-4, B-8).
+"""The "pr rules" check (review 2026-12-10: A-3, A-13, B-4, B-8).
 
 scripts/pr_rules.py compares a pull request's diff with main and fails when:
 
@@ -15,6 +15,10 @@ scripts/pr_rules.py compares a pull request's diff with main and fails when:
 - ``accepted-adr-edited`` (B-8): an ADR accepted on main changes beyond its
   status line, is deleted, or leaves Accepted for anything but
   ``Superseded by NNNN`` or ``Deprecated``. A label never passes this rule.
+- ``spec-not-approved`` (A-3): the diff touches judged code and no commit in
+  ``base..head`` has a ``Spec: specs/<id>`` trailer naming a spec approved,
+  with a plan, on main. A label never passes this rule; ``--local`` prints a
+  notice instead.
 
 The two B-4 rules pass with the ``platform-approved`` label, but only when it
 was added by a login in main's .github/platform-owners, after the last push,
@@ -66,6 +70,7 @@ RULES = (
     "claude-settings-loosened",
     "guardrail-file-changed",
     "accepted-adr-edited",
+    "spec-not-approved",
 )
 
 GIT_ENV = {
@@ -191,7 +196,7 @@ def build(tmp: Path, data: dict[str, Any], case: dict[str, Any]) -> Repo:
         )
     commits: list[tuple[str, int | None, dict[str, Any], str]] = [
         ("main", None, base_files, "Invented base"),
-        ("pr", 1, head_files, "Invented pull request"),
+        ("pr", 1, head_files, case.get("message", data["pr_message"])),
     ]
     if case.get("main_after"):
         commits.append(("main", 1, case["main_after"], "Invented later main"))
@@ -263,7 +268,7 @@ def test_fixtures_cover_each_rule() -> None:
     cases = load()["cases"]
     for rule in RULES:
         assert any(rule in c["expect"]["rules"] for c in cases), f"no failing {rule}"
-    for finding in ("A-13", "B-4", "B-8"):
+    for finding in ("A-13", "B-4", "B-8", "A-3"):
         exits = {c["expect"]["exit"] for c in cases if c["finding"] == finding}
         assert exits == {0, 1}, f"{finding} needs passing and failing PRs"
 

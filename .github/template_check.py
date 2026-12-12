@@ -73,6 +73,8 @@ TEMPLATE_ONLY = {
     ".github/workflows/template.yml",
     ".github/template_check.py",
     "scripts/tests/test_template_mechanics.py",
+    "specs/maintenance/spec.md",
+    "specs/maintenance/plan.md",
     "{{ _copier_conf.answers_file }}.jinja",
 }
 ANSWERS = ".copier-answers.yml"

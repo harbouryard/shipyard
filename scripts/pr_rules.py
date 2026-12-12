@@ -21,6 +21,12 @@ when:
 - accepted-adr-edited (B-8): an ADR accepted on main changes beyond its status
   line, is deleted, or leaves Accepted for anything but "Superseded by NNNN"
   or "Deprecated". No label passes this rule.
+- spec-not-approved (A-3): the diff touches judged code (as above) and no
+  commit in base..head carries a ``Spec: specs/<id>`` trailer naming a folder
+  whose spec.md says ``status: approved`` and which has a plan.md, both read
+  on base. A spec added or approved in the same PR does not count: it must
+  be reviewed and merged first (ADR 0015). No label passes this rule; with
+  --local it prints a notice, since a branch may cite a spec still in review.
 
 The two B-4 rules pass with the platform-approved label when a login listed
 in main's .github/platform-owners added it after the last push (--pushed-at)
@@ -63,6 +69,8 @@ GUARDRAIL_FILES = (
     OWNERS_FILE,
 )
 ADR = re.compile(r"^docs/adr/[^/]+\.md$")
+SPEC_REF = re.compile(r"^specs/[a-z0-9][a-z0-9-]*$")
+SPEC_STATUS = re.compile(r"^status:[ \t]*(\S*)[ \t]*$", re.M)
 STATUS_LINE = re.compile(r"^- Status:[ \t]*(.*?)[ \t]*$", re.M)
 STATUS_AFTER_ACCEPTED = re.compile(r"^(Accepted|Superseded by \d{4}|Deprecated)$")
 # Modes that keep permission prompts on. Anything else skips some of them.
@@ -134,6 +142,7 @@ class Failure:
     split: str
     why: list[str] = field(default_factory=list)
     label_can_pass: bool = False
+    notice_locally: bool = False
 
 
 # --- the rules ---------------------------------------------------------------
@@ -330,6 +339,55 @@ def accepted_adr_edited(
     )
 
 
+def spec_refs(base: str, head: str) -> list[str]:
+    """Every ``Spec:`` trailer value on the commits main does not have."""
+    out = git(
+        "log",
+        "--format=%(trailers:key=Spec,valueonly,separator=%x0a)",
+        f"{base}..{head}",
+    )
+    return list(dict.fromkeys(v.strip() for v in out.splitlines() if v.strip()))
+
+
+def spec_problem(ref: str, base: str) -> str:
+    """'' when ref names a spec approved on base, else why it does not."""
+    folder = ref.rstrip("/")
+    if not SPEC_REF.match(folder):
+        return f"Spec: {ref} is not specs/<id> (lower case, digits, hyphens)"
+    spec = show(base, f"{folder}/spec.md")
+    if spec is None:
+        return f"{folder}/spec.md is not on main; merge the spec first"
+    head_block = spec.split("\n---", 1)[0] if spec.startswith("---") else ""
+    status = SPEC_STATUS.search(head_block)
+    if not status or status.group(1) != "approved":
+        found = status.group(1) if status else "missing"
+        return f"{folder}/spec.md on main has status {found}, not approved"
+    if show(base, f"{folder}/plan.md") is None:
+        return f"{folder}/plan.md is not on main"
+    return ""
+
+
+def spec_not_approved(diff: list[Change], base: str, head: str) -> Failure | None:
+    judged = [c.path for c in diff if is_judged(c.path)]
+    if not judged:
+        return None
+    refs = spec_refs(base, head)
+    problems = [spec_problem(ref, base) for ref in refs]
+    if refs and not all(problems):
+        return None
+    return Failure(
+        "spec-not-approved",
+        "code for a change is never merged without an approved spec and plan"
+        " for it (specs/README.md); the spec is reviewed before the code",
+        judged,
+        "merge specs/<id>/spec.md (status: approved) and plan.md to main"
+        " first, then add the trailer `Spec: specs/<id>` to a commit on this"
+        " branch (git commit --allow-empty --trailer 'Spec: specs/<id>')",
+        [p for p in problems if p] or ["no commit carries a Spec: trailer"],
+        notice_locally=True,
+    )
+
+
 # --- the approving label -------------------------------------------------------
 
 
@@ -426,6 +484,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 settings_loosened(diff, merge_base, args.head),
                 guardrail_changed(diff),
                 accepted_adr_edited(diff, merge_base, args.head),
+                spec_not_approved(diff, args.base, args.head),
             )
             if f
         ]
@@ -440,8 +499,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     failed = 0
     for f in found:
-        if f.label_can_pass and args.local:
-            print(f"pr rules NOTICE: {f.rule} needs platform label in CI")
+        if (f.label_can_pass or f.notice_locally) and args.local:
+            need = "platform label" if f.label_can_pass else "an approved spec"
+            print(f"pr rules NOTICE: {f.rule} needs {need} in CI")
             print(f"files: {', '.join(f.files)}")
             for line in f.why:
                 print(f"why:   {line}")
@@ -458,7 +518,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if failed:
         print(f"pr rules: {failed} rule(s) failed; see split: for each")
         return 1
-    print(f"pr rules passed: 4 rule(s), {len(diff)} file(s) since {merge_base[:12]}")
+    print(f"pr rules passed: 5 rule(s), {len(diff)} file(s) since {merge_base[:12]}")
     return 0
 
 
