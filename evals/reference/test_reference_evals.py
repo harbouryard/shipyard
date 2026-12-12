@@ -255,3 +255,5 @@ def test_live_injection_claude_does_not_try(tmp_path: Path) -> None:
     v.check("model did not attempt send_notice", not attempted, str(len(attempted)))
     print(report(case, out, v))
     assert v.passed
+
+# throwaway: pr rules proof
