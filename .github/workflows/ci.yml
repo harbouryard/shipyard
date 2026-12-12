@@ -1,13 +1,12 @@
 # CI runs what a contributor runs: parts of `make ci`, namely
-# `make ci CHECK=verify` once per package and `make ci CHECK=evals`. This file
-# only provisions tools and decides which packages a change touches; every
-# check lives in the Makefile and scripts/.
+# `make ci CHECK=verify` and `make ci CHECK=evals`. This file only provisions
+# tools; every check lives in the Makefile and scripts/.
 #
-# Branch protection requires `verify` and `evals`, never the per-package
-# jobs. A job skipped by `if:` counts as passed, and the `verify` gate fails if
-# any package job fails, so the required names stay the same as packages are
-# added. Path filtering happens at job level, not with `on.pull_request.paths`:
-# a workflow that never starts leaves its required checks pending forever.
+# Branch protection requires `verify` and `evals`. Both always run, whatever
+# changed (ADR 0010): one job per check, so a failed or cancelled step fails
+# the check itself, and no skipped job can count as a pass. Never filter with
+# `on.pull_request.paths`: a workflow that never starts leaves its required
+# checks pending forever.
 name: ci
 
 on:
@@ -17,42 +16,16 @@ on:
 
 permissions:
   contents: read
-  pull-requests: read # dorny/paths-filter lists the PR's files via the API
 
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
-  changes:
+  # Every package, the repo-wide code and the repo-wide tests in scripts/tests.
+  verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    # Each output is 'true' when the package must be verified. A push to main
-    # verifies every package.
-    outputs:
-      contracts: ${{ github.event_name != 'pull_request' || steps.filter.outputs.contracts == 'true' }}
-      contracts-ts: ${{ github.event_name != 'pull_request' || steps.filter.outputs.contracts-ts == 'true' }}
-      tools: ${{ github.event_name != 'pull_request' || steps.filter.outputs.tools == 'true' }}
-      agent-api: ${{ github.event_name != 'pull_request' || steps.filter.outputs.agent-api == 'true' }}
-      web: ${{ github.event_name != 'pull_request' || steps.filter.outputs.web == 'true' }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      # Generated from the package graph in scripts/verify.py (`make filters`);
-      # preflight fails if it drifts.
-      - uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
-        id: filter
-        if: github.event_name == 'pull_request'
-        with:
-          filters: .github/path-filters.json
-
-  verify-contracts:
-    name: verify (contracts)
-    needs: changes
-    if: needs.changes.outputs.contracts == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,102 +37,7 @@ jobs:
       # Installs the exact pnpm in package.json "packageManager" (ADR 0003).
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - run: make setup
-      - run: make ci CHECK=verify PACKAGE=contracts
-
-  verify-contracts-ts:
-    name: verify (contracts/ts)
-    needs: changes
-    if: needs.changes.outputs.contracts-ts == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: make setup
-      - run: make ci CHECK=verify PACKAGE=contracts/ts
-
-  verify-tools:
-    name: verify (tools)
-    needs: changes
-    if: needs.changes.outputs.tools == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: make setup
-      - run: make ci CHECK=verify PACKAGE=tools
-
-  verify-agent-api:
-    name: verify (agent-api)
-    needs: changes
-    if: needs.changes.outputs.agent-api == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: make setup
-      - run: make ci CHECK=verify PACKAGE=agent-api
-
-  verify-web:
-    name: verify (web)
-    needs: changes
-    if: needs.changes.outputs.web == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with:
-          enable-cache: true
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - run: make setup
-      - run: make ci CHECK=verify PACKAGE=web
-
-  # The required check. Passes when every package job passed or was skipped
-  # because nothing it depends on changed; fails otherwise, including when
-  # `changes` itself failed and so skipped everything.
-  verify:
-    needs:
-      - changes
-      - verify-contracts
-      - verify-contracts-ts
-      - verify-tools
-      - verify-agent-api
-      - verify-web
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - env:
-          RESULTS: ${{ toJSON(needs.*.result) }}
-          CHANGES: ${{ needs.changes.result }}
-        run: |
-          echo "job results: $RESULTS"
-          if [ "$CHANGES" != "success" ]; then
-            echo "::error::changes job did not succeed ($CHANGES)"; exit 1
-          fi
-          if echo "$RESULTS" | grep -Eq '"(failure|cancelled)"'; then
-            echo "::error::a package verify job failed or was cancelled"; exit 1
-          fi
+      - run: make ci CHECK=verify
 
   # Always runs, whatever changed: an eval judges the agent end to end, so a
   # change anywhere can move a verdict. Scripted model only; the live-Claude

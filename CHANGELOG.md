@@ -46,6 +46,31 @@ routine steps for any release that touches a manifest are:
     make contracts                   # if platform models changed
     make ci
 
+## Unreleased
+
+**Breaking:** `.github/path-filters.json` and `make filters` are removed. See
+the migration notes.
+
+### Changed
+
+- **Breaking:** CI runs one `verify` job on every pull request and push,
+  covering every package (ADR 0010). The `changes` job, the per-package
+  `verify (<package>)` jobs, the `dorny/paths-filter` action,
+  `.github/path-filters.json`, `make filters` and `scripts/verify.py
+  --write-filters` / `--check-filters` are removed. The required check names
+  do not change.
+- `make verify PACKAGE=<pkg>` and `make verify-fast` skip `scripts/tests` when
+  every changed file is inside a package. Any other change runs them, and CI
+  always does.
+
+### Migration notes
+
+1. Run `copier update --trust`. It removes `.github/path-filters.json`. If
+   your project edited `.github/workflows/ci.yml`, keep your changes in the
+   single `verify` job.
+2. If branch protection or a ruleset requires a per-package job such as
+   `verify (web)`, remove it: only `verify` remains.
+
 ## 0.2.0 - 2026-12-12
 
 **Security:** in `v0.1.0`, anyone who could reach the agent API could approve

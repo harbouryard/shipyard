@@ -8,12 +8,12 @@
     · Lockfile is up to date, resolution step is skipped
     Done in 93ms using pnpm v12.28.0
 
-`make ci`: every check CI requires, in order: `verify` and `secrets` (below), `evals` (the eval cases) and `pr-rules` (the pr rules check, `scripts/pr_rules.py`). It stops at the first failure. Every CI workflow starts its checks through it, one part per job (`make ci CHECK=verify PACKAGE=web`), so if it passes here it passes in CI. Healthy output ends:
+`make ci`: every check CI requires, in order: `verify` and `secrets` (below), `evals` (the eval cases) and `pr-rules` (the pr rules check, `scripts/pr_rules.py`). It stops at the first failure. Every CI workflow starts its checks through it, one part per job (`make ci CHECK=verify`), so if it passes here it passes in CI. Healthy output ends:
 
     pr rules passed: 4 rule(s), 3 file(s) since 5da2948992eb
 
 `make verify`: the main part of `make ci`: preflight, format, lint, types, tests and contracts drift.
-Add `PACKAGE=web` (or `agent-api`, `tools`, `contracts`, `contracts/ts`) to check one package. Healthy:
+Add `PACKAGE=web` (or `agent-api`, `tools`, `contracts`, `contracts/ts`) to check one package; it skips `scripts/tests` unless you changed files outside the packages. CI always checks everything. Healthy:
 
     verify: all packages
     packages: contracts/ts, web, contracts, tools, agent-api

@@ -22,14 +22,12 @@ never whether a `ci:` line exists. Known gaps carry a strict xfail mark.
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import re
 import shutil
 import subprocess
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 import pytest
@@ -256,23 +254,12 @@ def make_ci_calls(job: dict[str, Any]) -> list[tuple[dict[str, str], dict[str, A
     return calls
 
 
-def load_verify() -> ModuleType:
-    spec = importlib.util.spec_from_file_location(
-        "verify_for_make_ci", ROOT / "scripts" / "verify.py"
-    )
-    assert spec and spec.loader
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
-    return module
-
-
 def test_every_required_check_runs_its_make_ci_part() -> None:
     contexts = json.loads(REQUIRED_CHECKS.read_text(encoding="utf-8"))["contexts"]
     jobs = all_jobs()
     by_name: dict[str, list[tuple[Path, str, dict[str, Any]]]] = {}
     for wf, key, job in jobs:
         by_name.setdefault(job.get("name") or key, []).append((wf, key, job))
-    keyed = {(wf, key): job for wf, key, job in jobs}
     problems = []
     for context in contexts:
         if context not in PARTS:
@@ -285,24 +272,16 @@ def test_every_required_check_runs_its_make_ci_part() -> None:
             problems.append(f"{context}: no job has this name")
             continue
         part = PARTS[context]
-        for wf, key, job in found:
+        for _wf, key, job in found:
             if context == "verify":
-                needs = [n for n in job.get("needs") or [] if n != "changes"]
-                packages = set()
-                for need in needs:
-                    calls = make_ci_calls(keyed[(wf, need)])
-                    ok = [a for a, _ in calls if a.get("CHECK") == "verify"]
-                    if not ok or "PACKAGE" not in ok[0]:
-                        problems.append(
-                            f"verify: {need} runs no `make ci CHECK=verify`"
-                        )
-                    else:
-                        packages.add(ok[0]["PACKAGE"])
-                want = {p.path for p in load_verify().PACKAGES}
-                if packages != want:
-                    problems.append(
-                        f"verify: packages {sorted(packages)} != {sorted(want)}"
-                    )
+                # One job verifies every package (ADR 0010): no PACKAGE, and no
+                # upstream job whose skip could count as a pass.
+                calls = make_ci_calls(job)
+                ok = [a for a, _ in calls if a.get("CHECK") == "verify"]
+                if not ok or any("PACKAGE" in a for a in ok):
+                    problems.append(f"verify: {key} must run `make ci CHECK=verify`")
+                if job.get("needs") or job.get("if"):
+                    problems.append(f"verify: {key} must not depend on other jobs")
                 continue
             calls = make_ci_calls(job)
             if part is None:
