@@ -3,6 +3,12 @@
     python scripts/playbook.py intents  --before REV --after REV
     python scripts/playbook.py approved --before REV --after REV
     python scripts/playbook.py check-paths --base REV [--only PREFIX]
+    python scripts/playbook.py ready spec|build --id ID
+
+ready: whether a dispatched step may run for ID on this checkout of main.
+spec needs intent/ID.md and no specs/ID/spec.md; build needs specs/ID/spec.md
+with status: approved and a plan.md. The id is a workflow_dispatch input, so
+it is checked against the id pattern before anything uses it.
 
 intents: the intent files (`intent/<id>.md`) that a push to main added or
 changed, and that have no `specs/<id>/` folder yet. Prints a JSON list of ids,
@@ -31,6 +37,7 @@ import re
 import subprocess
 import sys
 from collections.abc import Sequence
+from pathlib import Path
 
 ID = re.compile(r"^[a-z0-9][a-z0-9-]*$")
 INTENT = re.compile(r"^intent/([^/]+)\.md$")
@@ -179,6 +186,33 @@ def check_paths(base: str, only: str | None) -> int:
     return 0
 
 
+def ready(step: str, ident: str) -> int:
+    """Whether a dispatched step may run for ident, read from the checkout of
+    main. The id comes from a workflow_dispatch input: untrusted until here."""
+
+    def fail(why: str) -> int:
+        print(f"playbook FAILED: {step} {ident!r}: {why}")
+        return 1
+
+    if not ID.match(ident):
+        return fail("an id is lower case letters, digits and hyphens")
+    spec_md = Path("specs") / ident / "spec.md"
+    if step == "spec":
+        if not (Path("intent") / f"{ident}.md").is_file():
+            return fail(f"intent/{ident}.md is not on main")
+        if spec_md.is_file():
+            return fail(f"specs/{ident}/spec.md exists already")
+    else:
+        if status(spec_md.read_text("utf-8") if spec_md.is_file() else None) != (
+            "approved"
+        ):
+            return fail(f"specs/{ident}/spec.md is not approved on main")
+        if not (Path("specs") / ident / "plan.md").is_file():
+            return fail(f"specs/{ident}/plan.md is not on main")
+    print(f"playbook: {step} {ident} may run")
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Playbook loop helpers.")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -189,8 +223,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     paths = sub.add_parser("check-paths")
     paths.add_argument("--base", default="HEAD")
     paths.add_argument("--only", help="every change must be under this prefix")
+    can = sub.add_parser("ready")
+    can.add_argument("step", choices=("spec", "build"))
+    can.add_argument("--id", required=True)
     args = parser.parse_args(argv)
     try:
+        if args.command == "ready":
+            return ready(args.step, args.id)
         if args.command == "check-paths":
             return check_paths(args.base, args.only)
         found = (intents if args.command == "intents" else approved)(

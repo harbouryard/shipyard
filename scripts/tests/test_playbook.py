@@ -233,6 +233,35 @@ def test_only_limits_changes_to_a_prefix(repo: Repo) -> None:
     assert "playbook FAILED: notes.txt" in done.stdout
 
 
+def test_ready_checks_the_dispatched_id(repo: Repo) -> None:
+    repo.commit(
+        {
+            "intent/new.md": "i\n",
+            "intent/done.md": "i\n",
+            "specs/done/spec.md": spec("draft"),
+            "specs/done/plan.md": "p\n",
+            "specs/ok/spec.md": spec("approved"),
+            "specs/ok/plan.md": "p\n",
+            "specs/noplan/spec.md": spec("approved"),
+        }
+    )
+    cases = [
+        ("spec", "new", 0, "may run"),
+        ("spec", "done", 1, "exists already"),
+        ("spec", "missing", 1, "intent/missing.md is not on main"),
+        ("spec", "../etc", 1, "an id is lower case"),
+        ("spec", "x; rm -rf /", 1, "an id is lower case"),
+        ("build", "ok", 0, "may run"),
+        ("build", "done", 1, "is not approved"),
+        ("build", "noplan", 1, "plan.md is not on main"),
+        ("build", "missing", 1, "is not approved"),
+    ]
+    for step, ident, code, text in cases:
+        done = repo.run("ready", step, "--id", ident)
+        assert done.returncode == code, (step, ident, done.stdout)
+        assert text in done.stdout, (step, ident, done.stdout)
+
+
 # --- workflows -------------------------------------------------------------------
 
 
@@ -262,6 +291,7 @@ def test_loop_workflow_containment(name: str) -> None:
     assert inputs["github_token"] == "${{ github.token }}", name
     args = inputs["claude_args"]
     assert "--allowedTools" in args and "--max-turns" in args, name
+    assert "--model ${{ vars.PLAYBOOK_MODEL || 'claude-opus-5-5' }}" in args, name
     for banned in ("git push", "git commit", "gh ", "Bash(*", "Bash(make:*"):
         assert banned not in args, f"{name}: agent may run {banned!r}"
     assert "PLAYBOOK_AGENT_TOKEN" not in json.dumps(agent[0]), name
@@ -276,9 +306,27 @@ def test_loop_workflow_containment(name: str) -> None:
 
 @pytest.mark.parametrize("name", ["playbook-spec.yml", "playbook-build.yml"])
 def test_loop_runs_only_on_main(name: str) -> None:
-    on = triggers(workflow(name))
-    assert list(on) == ["push"], name
+    """claude-code-action rejects push events, so a push to main finds the
+    work and dispatches the workflow; only the dispatched run, on main, runs
+    the agent, after `playbook.py ready` checks the id."""
+    wf = workflow(name)
+    on = triggers(wf)
+    assert sorted(on) == ["push", "workflow_dispatch"], name
     assert on["push"]["branches"] == ["main"], name
+    find = wf["jobs"]["find"]
+    assert find["if"] == "github.event_name == 'push'", name
+    assert find["permissions"] == {"contents": "read", "actions": "write"}, name
+    assert f"gh workflow run {name} " in json.dumps(find), name
+    (agent_job,) = [k for k in wf["jobs"] if k != "find"]
+    job = wf["jobs"][agent_job]
+    assert "workflow_dispatch" in job["if"] and "refs/heads/main" in job["if"], name
+    assert "permissions" not in job, f"{name}: the agent job widens permissions"
+    text = json.dumps(job)
+    assert f"playbook.py ready {agent_job} --id" in text, name
+    agent = [s for s in job["steps"] if str(s.get("uses", "")).startswith(ACTION)]
+    assert "inputs.id" not in json.dumps(agent), (
+        f"{name}: unchecked id reaches the agent"
+    )
 
 
 def test_build_puts_the_spec_trailer_on_code_and_splits_evals() -> None:

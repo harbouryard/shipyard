@@ -80,3 +80,11 @@ gh secret set ANTHROPIC_API_KEY --repo ORG/REPO      # the model key
 ```
 
 Only the workflows' deterministic push step reads `PLAYBOOK_AGENT_TOKEN`; the agent step never sees it.
+
+The token must list every repository that runs the loop. A fine-grained token covers only the repositories chosen when it was made, so add each new project to it: its Repository access, Contents and Pull requests read and write. If the org requires approval for fine-grained tokens, the token stays **pending** and reaches no org repository until an org owner approves it, under Org settings → Personal access tokens → Pending requests. Check it before relying on the loop:
+
+```sh
+GH_TOKEN=<the bot's token> gh api repos/ORG/REPO --jq '.permissions.push'   # must print true
+```
+
+Otherwise the workflows stop with `PLAYBOOK_AGENT_TOKEN cannot push to ORG/REPO`.

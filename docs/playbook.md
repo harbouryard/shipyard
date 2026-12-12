@@ -68,11 +68,20 @@ still work locally.
 
 ## Cost and limits
 
+- The model is `claude-opus-5-5`. To change it for all three workflows, set
+  the repository variable `PLAYBOOK_MODEL`, for example
+  `gh variable set PLAYBOOK_MODEL --body claude-haiku-5-5` for a cheap trial
+  run.
 - One spec pass per new intent (at most 40 turns), and one build per
   approval (at most 120 turns). There is one review per push to a PR that is
   not a draft (at most 40 turns); keep a PR as a draft while you iterate.
 - A re-run never overwrites an existing `playbook/spec-<id>`,
   `playbook/build-<id>` or `playbook/evals-<id>` branch. Delete the branch to
   run again.
+- To redo a step by hand: Actions → `playbook-spec` or `playbook-build` →
+  Run workflow on `main`, with the id. A push to main starts the same
+  dispatch, because `claude-code-action` does not run on push events. Before
+  the agent runs, `scripts/playbook.py ready` checks the id. A spec needs its
+  intent on main and no spec yet; a build needs the spec approved on main.
 - The build can be wrong. Review and the required checks catch it; the loop
   does not.
