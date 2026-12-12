@@ -1,32 +1,18 @@
-# One owner per path. Each owner is a team that needs write access
-# to the repo and at least two members, so an author's PR can be approved.
-# Add a line here for every new top-level folder when it is scaffolded.
-# Last matching pattern wins, so the catch-all comes first and
-# sub-paths come after their parent.
+# Owners. Each owner is a team that needs write access to the repo and at
+# least two members, so an author's PR can be approved by someone else. The
+# agent's bot account is in no team named here (docs/agent-identity.md).
+# Last matching pattern wins, so the catch-all comes first.
+#
+# One team owns everything while every area has the same human reviewers
+# (ADR 0013). Add a line only where the reviewers really differ.
 
-*                     @{{ github_org }}/maintainers
-/.github/             @{{ github_org }}/maintainers
-/scripts/             @{{ github_org }}/maintainers
-/copier.yml           @{{ github_org }}/maintainers
-/.gitleaks.toml       @{{ github_org }}/security
-/.githooks/           @{{ github_org }}/security
-/scripts/secrets.py   @{{ github_org }}/security
-/.github/workflows/secrets.yml @{{ github_org }}/security
-/docs/                @{{ github_org }}/docs-owners
-/docs/adr/            @{{ github_org }}/tech-leads
+*                        @{{ github_org }}/maintainers
 
-/intent/              @{{ github_org }}/product-owners
-/specs/               @{{ github_org }}/tech-leads
+# Docs other than ADRs have their own reviewers.
+/docs/                   @{{ github_org }}/docs-owners
+/docs/adr/               @{{ github_org }}/maintainers
 
-/agent-api/           @{{ github_org }}/backend
-/web/                 @{{ github_org }}/frontend
-/contracts/           @{{ github_org }}/tech-leads
-/tools/               @{{ github_org }}/security
-
-/evals/               @{{ github_org }}/security
-/evals/cases/         @{{ github_org }}/product-owners
-
-/ops/                 @{{ github_org }}/platform
-/lessons/             @{{ github_org }}/service-owners
-/.claude/             @{{ github_org }}/platform
-/.github/platform-owners @{{ github_org }}/platform
+# Kept explicit: the logins in platform-owners approve hook and settings
+# changes, so the file stays with the team that owns .claude/ (pr_rules.py).
+/.claude/                @{{ github_org }}/maintainers
+/.github/platform-owners @{{ github_org }}/maintainers

@@ -68,6 +68,10 @@ See the migration notes.
 - `make verify PACKAGE=<pkg>` and `make verify-fast` skip `scripts/tests` when
   every changed file is inside a package. Any other change runs them, and CI
   always does.
+- CODEOWNERS and every folder README's Owner line name one team,
+  `maintainers`, with `docs-owners` for `/docs/` except ADRs (ADR 0013). The
+  root `CLAUDE.md` keeps every command and invariant with shorter examples;
+  examples use forward slashes.
 
 ### Removed
 
@@ -100,6 +104,10 @@ See the migration notes.
    `.claude/skills/tool-change/`. If your project's `## Project` sections or
    prompts name an old skill or subagent, point them at `tool-change` or the
    commands in `CLAUDE.md`.
+5. `.github/CODEOWNERS` is project-owned, so `copier update` does not change
+   it. Folder READMEs now name `maintainers` (or `docs-owners`); if your
+   project uses other teams, keep your Owner lines when you resolve the
+   conflict, and make sure they match your CODEOWNERS.
 
 ## 0.2.0 - 2026-12-12
 
