@@ -5,9 +5,10 @@
 
 ## Context
 
-The simplicity review of 2026-12-11 (`docs/reviews/2026-12-11-simplicity-review.md`)
-proposes removing about 1,000 lines of guardrail machinery (P1 to P5). Each of
-those removals assumes a control that enforces the same rule on the result.
+The simplicity review of 2026-12-11 (`docs/reviews/2026-12-11-simplicity-review.md`
+in the template repository) proposes removing about 1,000 lines of guardrail
+machinery (P1 to P5). Each of those removals assumes a control that enforces
+the same rule on the result.
 The review found that several of these controls were missing:
 
 - **Approval was not authenticated on main.** The wave 1 fix (review

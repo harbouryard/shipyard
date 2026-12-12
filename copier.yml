@@ -55,6 +55,8 @@ _exclude:
   - CHANGELOG.md
   - LICENSE
   - SECURITY.md
+  # Reviews of this template repository: its settings, accounts and history.
+  - docs/reviews
   # Tests that judge the template-only LICENSE and SECURITY.md.
   - scripts/tests/test_repo_security_settings.py
   - scripts/tests/fixtures/repo-settings/hardened.json
