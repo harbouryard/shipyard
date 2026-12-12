@@ -124,6 +124,9 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
+          # The push job dispatches this run with GITHUB_TOKEN, so its actor is
+          # the github-actions bot. Allow that one bot, never '*'.
+          allowed_bots: github-actions
           prompt: |
             Use the build skill for specs/${{ steps.valid.outputs.id }}. The spec is approved;
             implement its plan with tests and the eval cases it lists, and run

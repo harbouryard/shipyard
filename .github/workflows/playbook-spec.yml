@@ -110,6 +110,9 @@ jobs:
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
           github_token: ${{ github.token }}
+          # The push job dispatches this run with GITHUB_TOKEN, so its actor is
+          # the github-actions bot. Allow that one bot, never '*'.
+          allowed_bots: github-actions
           prompt: |
             Use the spec skill for intent/${{ steps.valid.outputs.id }}.md. Write only
             specs/${{ steps.valid.outputs.id }}/spec.md and specs/${{ steps.valid.outputs.id }}/plan.md,

@@ -289,6 +289,10 @@ def test_loop_workflow_containment(name: str) -> None:
     assert len(agent) == 1, f"{name}: one agent step"
     inputs = agent[0]["with"]
     assert inputs["github_token"] == "${{ github.token }}", name
+    # Spec and build are dispatched by their own push job as github-actions;
+    # review needs no bot. Never every bot.
+    want = None if name == "playbook-review.yml" else "github-actions"
+    assert inputs.get("allowed_bots") == want, name
     args = inputs["claude_args"]
     assert "--allowedTools" in args and "--max-turns" in args, name
     assert "--model ${{ vars.PLAYBOOK_MODEL || 'claude-opus-5-5' }}" in args, name
