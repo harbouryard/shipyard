@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from collections.abc import Mapping
@@ -489,6 +490,71 @@ def test_review_skips_forks_and_cannot_push() -> None:
     text = (WORKFLOWS / "playbook-review.yml").read_text(encoding="utf-8")
     assert "PLAYBOOK_AGENT_TOKEN" not in text
     assert "git push" not in text
+
+
+def keep_only_the_review(repo: Repo) -> subprocess.CompletedProcess[str]:
+    """Run the review job's "Keep only the review" step in `repo`."""
+    bash = shutil.which("bash")
+    if bash is None:
+        pytest.skip("bash is not installed")
+    (step,) = [
+        s
+        for s in workflow("playbook-review.yml")["jobs"]["review"]["steps"]
+        if s.get("name") == "Keep only the review"
+    ]
+    temp = repo.root.parent / "runner-temp"
+    return subprocess.run(
+        [bash, "-c", step["run"]],
+        cwd=repo.root,
+        env={**repo.env, "RUNNER_TEMP": str(temp)},
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+
+
+@pytest.fixture
+def reviewed(repo: Repo) -> Repo:
+    """A PR head that changes CLAUDE.md and adds a .claude file, checked out
+    after claude-code-action restored both from origin/main (as it does for an
+    untrusted head), with the review written."""
+    main = repo.commit({"CLAUDE.md": "# main\n", "tools/x.py": "x = 1\n"}, "main")
+    repo.git("update-ref", "refs/remotes/origin/main", main)
+    repo.commit({"CLAUDE.md": "# changed by the PR\n", ".claude/new.json": "{}\n"})
+    (repo.root / "CLAUDE.md").write_text("# main\n", encoding="utf-8")
+    (repo.root / ".claude/new.json").unlink()
+    (repo.root / ".playbook-review.md").write_text("No findings.\n", encoding="utf-8")
+    return repo
+
+
+def test_review_check_allows_the_actions_restore(reviewed: Repo) -> None:
+    done = keep_only_the_review(reviewed)
+    assert done.returncode == 0, done.stdout + done.stderr
+    copy = reviewed.root.parent / "runner-temp/review/review.md"
+    assert copy.read_text(encoding="utf-8") == "No findings.\n"
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        ("tools/x.py", "x = 2\n"),
+        ("CLAUDE.md", "# changed by the reviewer\n"),
+        ("tools/new.py", "y = 1\n"),
+    ],
+)
+def test_review_check_refuses_other_changes(
+    reviewed: Repo, change: tuple[str, str]
+) -> None:
+    path, text = change
+    (reviewed.root / path).write_text(text, encoding="utf-8")
+    done = keep_only_the_review(reviewed)
+    assert done.returncode == 1
+    assert path in done.stdout
+
+
+def test_review_check_needs_the_review(reviewed: Repo) -> None:
+    (reviewed.root / ".playbook-review.md").unlink()
+    assert keep_only_the_review(reviewed).returncode == 1
 
 
 # --- skills ----------------------------------------------------------------------
