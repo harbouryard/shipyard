@@ -48,6 +48,10 @@ routine steps for any release that touches a manifest are:
 
 ## 0.5.0 - 2026-12-12
 
+The `v0.5.0` tag is on a3e7e76, which was pushed before this entry was dated.
+Only this file differs, and generated projects do not get a copy of it, so
+`copier update --vcs-ref v0.5.0` gives the release described here.
+
 The playbook loop (ADR 0016). An engineer writes an intent and approves each
 step by merging. Skills and three workflows write the spec and plan, the
 code, tests and evals, and an advisory review. Off until two secrets are set.
