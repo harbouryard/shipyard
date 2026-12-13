@@ -4,7 +4,8 @@
 # hook or loosen .claude/settings.json (scripts/pr_rules.py). A pull request
 # cannot add its own author: the check reads this file from main.
 #
-# Project-owned: a project rendered from the template replaces these logins
-# with its own platform team's.
+# Project-owned: `copier copy` writes the logins from the platform_owners
+# answer, and `copier update` never changes this file. `make doctor` checks
+# that each login has write access here.
 samhmariam
 samuelhmariam

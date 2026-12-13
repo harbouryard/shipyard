@@ -348,7 +348,14 @@ def copier() -> list[str]:
     return [uvx, f"copier@{version}"]
 
 
-COPY_ARGS = ["--defaults", "--trust", "--data", "github_org=example-org"]
+COPY_ARGS = [
+    "--defaults",
+    "--trust",
+    "--data",
+    "github_org=example-org",
+    "--data",
+    "platform_owners=ada-example, lin-example",
+]
 
 
 @pytest.fixture(scope="module")

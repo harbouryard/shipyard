@@ -1,0 +1,11 @@
+# Platform owners: one GitHub login per line, matching the members of the
+# platform team that owns .claude/ in CODEOWNERS. Only a login listed here on
+# main can add the platform-approved label that lets a pull request change a
+# hook or loosen .claude/settings.json (scripts/pr_rules.py). A pull request
+# cannot add its own author: the check reads this file from main.
+#
+# Project-owned: `copier copy` writes the logins from the platform_owners
+# answer, and `copier update` never changes this file. `make doctor` checks
+# that each login has write access here.
+{% for login in platform_owners.split(',') %}{{ login | trim }}
+{% endfor %}

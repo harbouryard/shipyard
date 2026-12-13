@@ -34,11 +34,16 @@ ROOT = Path(__file__).resolve().parent.parent
 # --data, since it has no default), mapped to their Jinja placeholders.
 ORG = ("@harbouryard/", "@{{ github_org }}/")
 NAME = ('"name": "shipyard"', '"name": "{{ project_name }}"')
+OWNERS = (
+    "samhmariam\nsamuelhmariam\n",
+    "{% for login in platform_owners.split(',') %}{{ login | trim }}\n{% endfor %}",
+)
 
 # Real file -> substitutions that turn it into its twin.
 TWINS: dict[str, tuple[tuple[str, str], ...]] = {
     "package.json": (NAME,),
     ".github/CODEOWNERS": (ORG,),
+    ".github/platform-owners": (OWNERS,),
     ".github/AREA.md": (ORG,),
     ".githooks/README.md": (ORG,),
     ".claude/README.md": (ORG,),
@@ -71,6 +76,7 @@ TEMPLATE_ONLY = {
     "scripts/tests/fixtures/repo-settings/hardened.json",
     "scripts/tests/fixtures/repo-settings/today.json",
     ".github/workflows/template.yml",
+    ".github/settings/template-required-checks.json",
     ".github/template_check.py",
     "scripts/tests/test_template_mechanics.py",
     "specs/maintenance/spec.md",

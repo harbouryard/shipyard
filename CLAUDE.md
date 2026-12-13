@@ -6,6 +6,8 @@
 
 `make ci`: every check CI requires, in order: `verify`, `evals`, `secrets` and `pr-rules`. It stops at the first failure. Each CI job runs one part (`make ci CHECK=verify`), so if it passes here it passes in CI. Healthy output ends `pr rules passed: 5 rule(s), ...`.
 
+`make doctor`: what setup is left, in four states: dependencies installed, CI ready, automation enabled, production ready. Each missing step prints its fix. Add `AGENT_LOGIN=<bot>` to check the bot account. Healthy output ends `doctor: 3 of 4 states ready`; production ready stays "not yet" until a project adds a deployment path.
+
 `make verify`: preflight, format, lint, types, tests and contracts drift, for every package. Healthy output ends `verify passed: stages 0-5`; a failure stops at `verify FAILED at stage [n/5] <stage>`. Add `PACKAGE=web` (or `agent-api`, `tools`, `contracts`, `contracts/ts`) for one package; it skips `scripts/tests` unless you changed files outside the packages. CI always checks everything.
 
 `make verify-fast`: the same, for packages changed since `main` and the packages that depend on them.

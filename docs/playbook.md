@@ -68,7 +68,12 @@ last-push approval is on.
    only.
 2. Add two repository secrets: `ANTHROPIC_API_KEY` and
    `PLAYBOOK_AGENT_TOKEN` (the bot's token).
-3. Check: merge a one-line intent and watch `playbook-spec` open a PR.
+3. Run `gh workflow run playbook-doctor.yml`. It tests both secret values
+   in Actions (one 1-token model call, and the bot token's push access) and
+   names the fix for each failure, without printing a value.
+4. Run `make doctor AGENT_LOGIN=<the bot's login>` until it reports CI ready
+   and automation enabled. It lists every step still missing.
+5. Check: merge a one-line intent and watch `playbook-spec` open a PR.
 
 Without the secrets the workflows print a notice and do nothing; the skills
 still work locally.

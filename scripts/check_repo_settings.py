@@ -26,8 +26,9 @@ setting fails. It judges what GitHub enforces and shows, not how it was set:
   never counts as a code owner's and it cannot change protection
   (agent_identity, docs/agent-identity.md).
 - with --required-checks, every status check listed in
-  .github/settings/required-checks.json is required on the default branch,
-  by branch protection or by an active, bypass-free branch ruleset
+  .github/settings/required-checks.json (and, in the template repository,
+  template-required-checks.json) is required on the default branch, by
+  branch protection or by an active, bypass-free branch ruleset
   (required_checks).
 
 Exit status: 0 all on, 1 a control is off, 2 a setting could not be read.
@@ -58,9 +59,21 @@ TAG_RULES = ("update", "deletion")
 POLICY_PATHS = ("SECURITY.md", ".github/SECURITY.md", "docs/SECURITY.md")
 CODEOWNERS_PATHS = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
 AGENT_ROLES = ("read", "triage", "write")
-REQUIRED_CHECKS = (
-    Path(__file__).resolve().parents[1] / ".github/settings/required-checks.json"
-)
+SETTINGS = Path(__file__).resolve().parents[1] / ".github/settings"
+REQUIRED_CHECKS = SETTINGS / "required-checks.json"
+# The template repository's own self-test; copier.yml leaves it out of
+# projects, which never run that check.
+TEMPLATE_REQUIRED_CHECKS = SETTINGS / "template-required-checks.json"
+
+
+def required_check_names() -> list[str]:
+    """The status checks this repository must require on its default branch."""
+    names: list[str] = []
+    for path in (REQUIRED_CHECKS, TEMPLATE_REQUIRED_CHECKS):
+        if path.is_file():
+            listed = json.loads(path.read_text(encoding="utf-8"))
+            names.extend(str(c) for c in listed["contexts"])
+    return names
 
 
 class ReadError(Exception):
@@ -332,10 +345,7 @@ def main(argv: Sequence[str] | None = None, run: Run = gh) -> int:
     )
     args = parser.parse_args(argv)
     try:
-        required = None
-        if args.required_checks:
-            listed = json.loads(REQUIRED_CHECKS.read_text(encoding="utf-8"))
-            required = [str(c) for c in listed["contexts"]]
+        required = required_check_names() if args.required_checks else None
         failures = check(
             args.repo,
             run=run,

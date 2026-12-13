@@ -363,9 +363,13 @@ def test_workflow_never_runs_pr_code() -> None:
 def test_check_listed_for_branch_protection() -> None:
     assert REQUIRED_CHECKS.is_file(), ".github/settings/required-checks.json missing"
     listed = json.loads(REQUIRED_CHECKS.read_text(encoding="utf-8"))["contexts"]
-    assert {"verify", "evals", "secret scan", "template self-test", CHECK_NAME} <= set(
-        listed
-    )
+    assert set(listed) == {"verify", "evals", "secret scan", CHECK_NAME}
+    # The template's self-test runs only in the template repository, so a
+    # project never lists it (copier.yml excludes the template-only file).
+    template_only = REQUIRED_CHECKS.with_name("template-required-checks.json")
+    if template_only.exists():
+        extra = json.loads(template_only.read_text(encoding="utf-8"))["contexts"]
+        assert extra == ["template self-test"]
     for area in (".github/AREA.md", ".github/AREA.md.jinja"):
         if area.endswith(".jinja") and not (ROOT / area).exists():
             continue  # twins exist only in the template, not in a rendered project

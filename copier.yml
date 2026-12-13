@@ -70,6 +70,7 @@ _exclude:
   - scripts/tests/fixtures/repo-settings/hardened.json
   - scripts/tests/fixtures/repo-settings/today.json
   - .github/workflows/template.yml
+  - .github/settings/template-required-checks.json
   - .github/template_check.py
   # Tests that render this template with Copier.
   - scripts/tests/test_template_mechanics.py
@@ -125,6 +126,18 @@ project_name:
   validator: >-
     {% if not (project_name | regex_search('^[a-z][a-z0-9-]*$')) %}
     Use lowercase letters, digits and hyphens, starting with a letter.
+    {% endif %}
+
+platform_owners:
+  type: str
+  # No default: a project must name its own platform team, so no render ever
+  # lets the template's maintainers add the platform-approved label.
+  help: >-
+    GitHub logins of your platform owners, comma-separated (they may add the
+    platform-approved label that lets a PR change hooks or .claude settings)
+  validator: >-
+    {% if not (platform_owners | regex_search('^ *[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})(?: *, *[A-Za-z0-9](?:[A-Za-z0-9-]{0,38}))* *$')) %}
+    Use GitHub logins separated by commas, for example ada-example,lin-example.
     {% endif %}
 
 github_org:

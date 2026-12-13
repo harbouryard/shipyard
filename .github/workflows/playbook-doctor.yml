@@ -1,0 +1,71 @@
+# Playbook loop, setup check (specs/team-adoption, docs/playbook.md): tests
+# the two secret values where they live, and says what to fix. `make doctor`
+# reads the latest run of this workflow.
+#
+# - ANTHROPIC_API_KEY: one model call with max_tokens 1, on the model the
+#   loop uses (PLAYBOOK_MODEL or the default). Catches a wrong key, no
+#   credit, and a model name the key cannot use.
+# - PLAYBOOK_AGENT_TOKEN: reads whether the token may push here. Catches a
+#   token that does not list this repository or still awaits the
+#   organisation's approval (docs/agent-identity.md step 6).
+#
+# Manual only. It checks out nothing and runs no code from the repository,
+# and it prints names, HTTP statuses and API error messages, never a value.
+name: playbook-doctor
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  secrets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Model key
+        env:
+          KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          MODEL: ${{ vars.PLAYBOOK_MODEL || 'claude-opus-5-5' }}
+        run: |
+          set -euo pipefail
+          if [ -z "$KEY" ]; then
+            echo "::error::ANTHROPIC_API_KEY is not set: gh secret set ANTHROPIC_API_KEY"
+            exit 1
+          fi
+          body="$(jq -n --arg m "$MODEL" '{model: $m, max_tokens: 1, messages: [{role: "user", content: "ok"}]}')"
+          code="$(curl -sS -o "$RUNNER_TEMP/reply.json" -w '%{http_code}' https://api.anthropic.com/v1/messages \
+            -H "x-api-key: $KEY" -H "anthropic-version: 2023-06-01" -H "content-type: application/json" \
+            -d "$body" || echo 000)"
+          if [ "$code" = 200 ]; then
+            echo "model key: ok ($MODEL)"
+            exit 0
+          fi
+          why="$(jq -r '.error.message // "no error message"' "$RUNNER_TEMP/reply.json" 2>/dev/null || echo "no reply")"
+          case "$code" in
+            401) fix="the key is wrong or revoked: create a new one and gh secret set ANTHROPIC_API_KEY" ;;
+            404) fix="the key cannot use $MODEL: fix the PLAYBOOK_MODEL variable" ;;
+            *) fix="see the message; a credit balance message means the key's workspace has no credit" ;;
+          esac
+          echo "::error::model key: HTTP $code: $why. Fix: $fix"
+          exit 1
+      - name: Bot token
+        if: success() || failure()
+        env:
+          TOKEN: ${{ secrets.PLAYBOOK_AGENT_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then
+            echo "::error::PLAYBOOK_AGENT_TOKEN is not set: gh secret set PLAYBOOK_AGENT_TOKEN (docs/agent-identity.md step 6)"
+            exit 1
+          fi
+          login="$(GH_TOKEN="$TOKEN" gh api user --jq .login 2>/dev/null || echo unknown)"
+          can_push="$(GH_TOKEN="$TOKEN" gh api "repos/$REPO" --jq '.permissions.push' 2>/dev/null || echo unreadable)"
+          if [ "$can_push" = true ]; then
+            echo "bot token: ok ($login may push to $REPO)"
+            exit 0
+          fi
+          echo "::error::bot token: $login cannot push to $REPO (permissions.push: $can_push). Fix: the token must list this repository with Contents and Pull requests read and write, the organisation must approve it, and the bot needs write access (docs/agent-identity.md step 6)."
+          exit 1
