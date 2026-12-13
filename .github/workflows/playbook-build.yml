@@ -3,23 +3,26 @@
 # when the build wrote eval cases.
 #
 # For each specs/<id>/spec.md that became approved in the push (and has a
-# plan.md), Claude Code runs headless with the `build` skill: it implements
-# the plan, writes tests and eval cases, and runs make verify. Its tools are
-# file editing plus a short list of make, test and read-only git commands; its
-# token is read-only. Then deterministic steps:
+# plan.md), four jobs run, each on a fresh runner (ADR 0017):
 #
-# - reject the run if it touched a guarded path (.claude/, .github/,
-#   .githooks/, docs/adr/, intent/, specs/, lessons/, any CLAUDE.md, ...);
-# - run make verify again and record the result;
-# - commit evals/ on playbook/evals-<id> and everything else on
-#   playbook/build-<id>, the code commit carrying `Spec: specs/<id>` so the
-#   required pr rules check passes;
-# - open both pull requests with the bot token. The code PR is a draft when
-#   make verify failed; the evals PR is a draft until the code PR lands.
+# - generate: Claude Code runs headless with the `build` skill. It implements
+#   the plan, writes tests and eval cases, and runs make verify. Its tools are
+#   file editing plus a short list of make, test and read-only git commands;
+#   its token is read-only. The change leaves this job only as a patch.
+# - check: applies the patch to main and runs make verify. No secret.
+# - publish: applies the patch to main with a copy of scripts/playbook.py
+#   taken before the patch, rejects it if it touched a guarded path
+#   (.claude/, .github/, .githooks/, docs/adr/, intent/, specs/, lessons/,
+#   any CLAUDE.md, ...), commits evals/ on playbook/evals-<id> and everything
+#   else on playbook/build-<id> with the trailer `Spec: specs/<id>`, and opens
+#   both pull requests with the bot token. It runs no code from the patch.
+#   The code PR is a draft when make verify failed; the evals PR is a draft
+#   until the code PR lands.
+# - report: when a job fails, comments on the pull request that approved the
+#   spec, with the run link.
 #
-# Code the agent writes runs in this job (make verify), with the model key in
-# the environment. The intent and spec it follows were both merged by a
-# person, and every PR it opens needs a human approval (docs/threat-model.md).
+# Code the agent writes runs in generate (with the model key) and in check
+# (with nothing), never where the bot token is (docs/threat-model.md).
 #
 # Off until ANTHROPIC_API_KEY and PLAYBOOK_AGENT_TOKEN exist.
 #
@@ -82,10 +85,12 @@ jobs:
             gh workflow run playbook-build.yml --repo "$REPO" --ref main -f id="$id"
           done
 
-  build:
+  generate:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      ok: ${{ steps.ready.outputs.ok }}
     steps:
       - id: ready
         env:
@@ -137,26 +142,90 @@ jobs:
             --max-turns 120
             --allowedTools "Read,Glob,Grep,Write,Edit,Bash(make verify:*),Bash(make contracts),Bash(make evals),Bash(uv run pytest:*),Bash(pnpm --filter:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*)"
             --disallowedTools "WebFetch,WebSearch"
-      - name: Check, verify, split and open the pull requests
+      - name: Save the change as a patch
         if: steps.ready.outputs.ok == 'true'
+        run: |
+          mkdir -p "$RUNNER_TEMP/change"
+          uv run --no-project python scripts/playbook.py patch --base "$GITHUB_SHA" --out "$RUNNER_TEMP/change/change.patch"
+      - if: steps.ready.outputs.ok == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: change
+          path: ${{ runner.temp }}/change/change.patch
+          if-no-files-found: error
+          retention-days: 1
+
+  check:
+    needs: generate
+    if: needs.generate.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      verified: ${{ steps.verify.outputs.verified }}
+      result: ${{ steps.verify.outputs.result }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: change
+          path: ${{ runner.temp }}/change
+      - run: python3 -I scripts/playbook.py apply --patch "$RUNNER_TEMP/change/change.patch"
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          enable-cache: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - run: make setup
+      - name: Verify the change (no secret in this job)
+        id: verify
+        run: |
+          if make ci CHECK=verify > "$RUNNER_TEMP/verify.log" 2>&1; then verified=true; else verified=false; fi
+          tail -n 60 "$RUNNER_TEMP/verify.log"
+          result="$(grep -E '^verify (passed|FAILED)' "$RUNNER_TEMP/verify.log" | tail -n 1 || true)"
+          echo "verified=$verified" >> "$GITHUB_OUTPUT"
+          echo "result=$result" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: [generate, check]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: change
+          path: ${{ runner.temp }}/change
+      - name: Check the patch and open the pull requests (runs no code from the patch)
         env:
-          ID: ${{ steps.valid.outputs.id }}
+          ID: ${{ inputs.id }}
+          # Written by the check job, which ran agent code: data, checked below.
+          VERIFIED: ${{ needs.check.outputs.verified }}
+          RESULT: ${{ needs.check.outputs.result }}
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           AGENT_TOKEN: ${{ secrets.PLAYBOOK_AGENT_TOKEN }}
         run: |
           set -euo pipefail
-          uv run --no-project python scripts/playbook.py check-paths --base HEAD
-          base="$(git rev-parse HEAD)"
-          if make ci CHECK=verify > "$RUNNER_TEMP/verify.log" 2>&1; then verified=true; else verified=false; fi
-          result="$(grep -E '^verify (passed|FAILED)' "$RUNNER_TEMP/verify.log" | tail -1 || true)"
-          echo "make verify: ${result:-no result line}"
+          id_re='^[a-z0-9][a-z0-9-]*$'
+          if ! [[ "$ID" =~ $id_re ]]; then echo "::error::bad id"; exit 1; fi
+          if [ "$VERIFIED" != true ]; then VERIFIED=false; fi
+          result_re='^verify (passed|FAILED)[][A-Za-z0-9 :/,.()_-]{0,100}$'
+          if ! [[ "$RESULT" =~ $result_re ]]; then RESULT="no result line"; fi
 
-          # Push as the bot and nothing else. The action may have rewritten
-          # origin with the read-only job token, so reset it, and stop with a
-          # clear error if the bot token cannot write here.
+          # main's own copy of the helper, taken before the patch is applied
+          trusted="$RUNNER_TEMP/playbook.py"
+          cp scripts/playbook.py "$trusted"
+          base="$(git rev-parse HEAD)"
+          python3 -I "$trusted" apply --patch "$RUNNER_TEMP/change/change.patch"
+          python3 -I "$trusted" check-paths --base "$base"
+          echo "verify result from the check job: $RESULT"
+
+          # Push as the bot and nothing else. Stop with a clear error if the
+          # bot token cannot write here.
           git remote set-url origin "https://github.com/$REPO.git"
-          git config --local --unset-all http.https://github.com/.extraheader || true
           can_push="$(GH_TOKEN="$AGENT_TOKEN" gh api "repos/$REPO" --jq '.permissions.push' 2>/dev/null || echo error)"
           if [ "$can_push" != true ]; then
             echo "::error::PLAYBOOK_AGENT_TOKEN cannot push to $REPO (permissions.push: $can_push). Scope the bot's token to this repository with Contents and Pull requests read and write, and give the bot write access (docs/agent-identity.md)."
@@ -201,11 +270,49 @@ jobs:
             --trailer "Spec: specs/$ID"
           git push origin "$code"
           draft=""
-          if [ "$verified" != true ]; then draft="--draft"; fi
+          if [ "$VERIFIED" != true ]; then draft="--draft"; fi
           gh pr create --repo "$REPO" --base main --head "$code" $draft \
             --title "Build: $ID" \
             --body "Implements \`specs/$ID\` (approved), written by the playbook-build workflow ([run]($RUN_URL)).
 
-          Verify result in the workflow: \`${result:-no result line}\`
+          Verify result in the workflow: \`$RESULT\`
 
           Review with REVIEW.md. The playbook-review workflow posts an advisory review."
+
+  report:
+    needs: [generate, check, publish]
+    if: failure()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # comment on the PR that approved the spec
+    steps:
+      - name: Say where the run failed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ inputs.id }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          JOBS: "generate: ${{ needs.generate.result }}, check: ${{ needs.check.result }}, publish: ${{ needs.publish.result }}"
+        run: |
+          set -euo pipefail
+          id_re='^[a-z0-9][a-z0-9-]*$'
+          if ! [[ "$ID" =~ $id_re ]]; then
+            echo "playbook-build failed for an invalid id ($JOBS): $RUN_URL" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          body="The playbook-build run for \`specs/$ID\` failed ($JOBS). Logs: $RUN_URL
+
+          Fix the cause, then run it again: Actions → playbook-build → Run workflow on \`main\` with id \`$ID\` (docs/playbook.md)."
+          printf '%s\n' "$body" >> "$GITHUB_STEP_SUMMARY"
+          sha="$(gh api "repos/$REPO/commits?path=specs/$ID/spec.md&sha=main&per_page=1" --jq '.[0].sha // empty')"
+          pr=""
+          if [ -n "$sha" ]; then
+            pr="$(gh api "repos/$REPO/commits/$sha/pulls" --jq '[.[] | select(.merged_at != null)][0].number // empty')"
+          fi
+          if [ -z "$pr" ]; then
+            echo "::notice::no merged pull request found for specs/$ID/spec.md; see the job summary"
+            exit 0
+          fi
+          gh pr comment "$pr" --repo "$REPO" --body "$body"

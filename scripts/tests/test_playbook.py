@@ -1,10 +1,12 @@
 """The playbook loop (ADR 0016): helper, workflows and skills.
 
 scripts/playbook.py decides what the workflows act on and which agent
-changes they reject; it is tested on scratch git repositories. The workflow
-tests pin the containment the spec relies on: the agent step never holds the
-bot token or a push tool, runs only on pushes to main (or same-repo PRs for
-review), and every PR is opened by a deterministic step.
+changes they reject, and carries a change between jobs as a patch; it is
+tested on scratch git repositories. The workflow tests pin the containment
+the specs rely on (ADR 0016, ADR 0017): the agent runs only on main (or
+same-repo PRs for review), never holds the bot token or a push tool, code
+it wrote runs only in jobs without the bot token, and the job that holds
+the token runs nothing from the change.
 """
 
 from __future__ import annotations
@@ -233,6 +235,72 @@ def test_only_limits_changes_to_a_prefix(repo: Repo) -> None:
     assert "playbook FAILED: notes.txt" in done.stdout
 
 
+def test_patch_round_trip(repo: Repo, tmp_path: Path) -> None:
+    """What the agent's job writes is what the publishing job applies:
+    edits, deletions, new nested files and binary files."""
+    base = repo.commit(
+        {"tools/a.py": "A = 1\n", "tools/gone.py": "x\n", "keep.txt": "k\n"}
+    )
+    (repo.root / "tools/a.py").write_text("A = 2\n", encoding="utf-8")
+    (repo.root / "tools/gone.py").unlink()
+    (repo.root / "evals/cases/deep").mkdir(parents=True)
+    (repo.root / "evals/cases/deep/new.yaml").write_text("id: x\n", encoding="utf-8")
+    blob = bytes(range(256)) * 4
+    (repo.root / "web/logo.bin").parent.mkdir(parents=True)
+    (repo.root / "web/logo.bin").write_bytes(blob)
+    patch = tmp_path / "change.patch"
+    done = repo.run("patch", "--base", base, "--out", str(patch))
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.split() == [
+        "evals/cases/deep/new.yaml",
+        "tools/a.py",
+        "tools/gone.py",
+        "web/logo.bin",
+    ]
+
+    other = repo.root.parent / "fresh"
+    repo.git("worktree", "add", "-q", "--detach", str(other), base)
+    applied = subprocess.run(
+        [sys.executable, "-I", str(SCRIPT), "apply", "--patch", str(patch)],
+        cwd=other,
+        env=repo.env,
+        capture_output=True,
+        text=True,
+        timeout=60,
+    )
+    assert applied.returncode == 0, applied.stdout + applied.stderr
+    assert (other / "tools/a.py").read_text(encoding="utf-8") == "A = 2\n"
+    assert not (other / "tools/gone.py").exists()
+    assert (other / "evals/cases/deep/new.yaml").is_file()
+    assert (other / "web/logo.bin").read_bytes() == blob
+    assert (other / "keep.txt").read_text(encoding="utf-8") == "k\n"
+
+
+def test_patch_fails_when_nothing_changed(repo: Repo, tmp_path: Path) -> None:
+    base = repo.git("rev-parse", "HEAD")
+    done = repo.run("patch", "--base", base, "--out", str(tmp_path / "p"))
+    assert done.returncode == 1
+    assert "the agent changed nothing" in done.stdout
+    assert not (tmp_path / "p").exists()
+
+
+def test_apply_refuses_a_path_outside_the_tree(repo: Repo, tmp_path: Path) -> None:
+    patch = tmp_path / "evil.patch"
+    patch.write_text(
+        "diff --git a/../outside.txt b/../outside.txt\n"
+        "new file mode 100644\n"
+        "--- /dev/null\n"
+        "+++ b/../outside.txt\n"
+        "@@ -0,0 +1 @@\n"
+        "+planted\n",
+        encoding="utf-8",
+    )
+    done = repo.run("apply", "--patch", str(patch))
+    assert done.returncode == 1, done.stdout
+    assert "the patch does not apply" in done.stdout
+    assert not (repo.root.parent / "outside.txt").exists()
+
+
 def test_ready_checks_the_dispatched_id(repo: Repo) -> None:
     repo.commit(
         {
@@ -279,6 +347,18 @@ def steps(wf: dict[Any, Any]) -> list[dict[str, Any]]:
     return [s for job in wf["jobs"].values() for s in job.get("steps", [])]
 
 
+TOKEN_VALUE = re.compile(r"secrets\.PLAYBOOK_AGENT_TOKEN\s*}}")
+
+
+def agent_job(wf: dict[Any, Any]) -> str:
+    (key,) = [
+        str(k)
+        for k, job in wf["jobs"].items()
+        if any(str(s.get("uses", "")).startswith(ACTION) for s in job.get("steps", []))
+    ]
+    return key
+
+
 @pytest.mark.parametrize("name", LOOP)
 def test_loop_workflow_containment(name: str) -> None:
     wf = workflow(name)
@@ -298,14 +378,51 @@ def test_loop_workflow_containment(name: str) -> None:
     assert "--model ${{ vars.PLAYBOOK_MODEL || 'claude-opus-5-5' }}" in args, name
     for banned in ("git push", "git commit", "gh ", "Bash(*", "Bash(make:*"):
         assert banned not in args, f"{name}: agent may run {banned!r}"
-    assert "PLAYBOOK_AGENT_TOKEN" not in json.dumps(agent[0]), name
-    holders = [s for s in steps(wf) if "PLAYBOOK_AGENT_TOKEN" in json.dumps(s)]
-    for step in holders:
-        if "ready" == step.get("id"):
-            continue
-        assert "uses" not in step, f"{name}: a third-party step holds the bot token"
-        assert "check-paths" in step["run"], f"{name}: pushes without check-paths"
     assert "ANTHROPIC_API_KEY" in text, name
+
+
+# A job that holds the bot token runs only these programs, and never one from
+# the checkout or the patch: no make, uv, pnpm, npm, node, pytest, and Python
+# only as `python3 -I` on main's copy of playbook.py (ADR 0017).
+RUNS_CODE = re.compile(
+    r"\b(make|uvx?|pnpm|npm|npx|node|pytest|bash|sh|source)\b\s|(^|[\s;&|(])\./"
+)
+
+
+@pytest.mark.parametrize("name", ["playbook-spec.yml", "playbook-build.yml"])
+def test_agent_code_never_shares_a_runner_with_the_bot_token(name: str) -> None:
+    wf = workflow(name)
+    jobs = wf["jobs"]
+    agent = agent_job(wf)
+    assert agent == "generate", name
+    # generate reads only whether the secret is set, to switch the loop off;
+    # only publish gets its value.
+    holders = [k for k, job in jobs.items() if TOKEN_VALUE.search(json.dumps(job))]
+    assert holders == ["publish"], name
+    assert "secrets." not in json.dumps(jobs["check"]), f"{name}: check has a secret"
+    assert sorted(jobs["publish"]["needs"]) == ["check", "generate"], name
+    publish = jobs["publish"]
+    for step in publish["steps"]:
+        uses = str(step.get("uses", ""))
+        if uses:
+            assert uses.startswith(
+                ("actions/checkout@", "actions/download-artifact@")
+            ), f"{name}: publish uses {uses}"
+            assert (step.get("with") or {}).get("persist-credentials") in (
+                None,
+                False,
+            ), name
+            continue
+        run = step["run"]
+        assert not RUNS_CODE.search(run), f"{name}: publish may run code: {run}"
+        for line in run.splitlines():
+            if "python" in line:
+                assert 'python3 -I "$trusted" ' in line, f"{name}: {line}"
+        assert run.index('cp scripts/playbook.py "$trusted"') < run.index(
+            '"$trusted" apply'
+        ), name
+        assert run.index('"$trusted" apply') < run.index('"$trusted" check-paths'), name
+        assert run.index("check-paths") < run.index("git push"), name
 
 
 @pytest.mark.parametrize("name", ["playbook-spec.yml", "playbook-build.yml"])
@@ -317,20 +434,35 @@ def test_loop_runs_only_on_main(name: str) -> None:
     on = triggers(wf)
     assert sorted(on) == ["push", "workflow_dispatch"], name
     assert on["push"]["branches"] == ["main"], name
-    find = wf["jobs"]["find"]
+    jobs = wf["jobs"]
+    assert sorted(jobs) == ["check", "find", "generate", "publish", "report"], name
+    find = jobs["find"]
     assert find["if"] == "github.event_name == 'push'", name
     assert find["permissions"] == {"contents": "read", "actions": "write"}, name
     assert f"gh workflow run {name} " in json.dumps(find), name
-    (agent_job,) = [k for k in wf["jobs"] if k != "find"]
-    job = wf["jobs"][agent_job]
-    assert "workflow_dispatch" in job["if"] and "refs/heads/main" in job["if"], name
-    assert "permissions" not in job, f"{name}: the agent job widens permissions"
-    text = json.dumps(job)
-    assert f"playbook.py ready {agent_job} --id" in text, name
-    agent = [s for s in job["steps"] if str(s.get("uses", "")).startswith(ACTION)]
+    gen = jobs["generate"]
+    assert "workflow_dispatch" in gen["if"] and "refs/heads/main" in gen["if"], name
+    for key in ("generate", "check", "publish"):
+        assert "permissions" not in jobs[key], f"{name}: {key} widens permissions"
+    assert jobs["check"]["needs"] == "generate", name
+    step = name.removeprefix("playbook-").removesuffix(".yml")
+    assert f"playbook.py ready {step} --id" in json.dumps(gen), name
+    agent = [s for s in gen["steps"] if str(s.get("uses", "")).startswith(ACTION)]
     assert "inputs.id" not in json.dumps(agent), (
         f"{name}: unchecked id reaches the agent"
     )
+
+
+@pytest.mark.parametrize("name", ["playbook-spec.yml", "playbook-build.yml"])
+def test_a_failed_run_is_reported(name: str) -> None:
+    report = workflow(name)["jobs"]["report"]
+    assert report["if"] == "failure()", name
+    assert sorted(report["needs"]) == ["check", "generate", "publish"], name
+    assert report["permissions"] == {"contents": "read", "pull-requests": "write"}
+    text = json.dumps(report)
+    assert "secrets." not in text, name
+    assert "uses" not in text, f"{name}: report checks out or runs an action"
+    assert "gh pr comment" in text and "GITHUB_STEP_SUMMARY" in text, name
 
 
 def test_build_puts_the_spec_trailer_on_code_and_splits_evals() -> None:
@@ -343,9 +475,17 @@ def test_build_puts_the_spec_trailer_on_code_and_splits_evals() -> None:
 def test_review_skips_forks_and_cannot_push() -> None:
     wf = workflow("playbook-review.yml")
     assert list(triggers(wf)) == ["pull_request"]
-    job = wf["jobs"]["review"]
-    assert "head.repo.full_name == github.repository" in job["if"]
-    assert job["permissions"] == {"contents": "read", "pull-requests": "write"}
+    jobs = wf["jobs"]
+    assert sorted(jobs) == ["post", "review"]
+    review = jobs["review"]
+    assert "head.repo.full_name == github.repository" in review["if"]
+    assert "permissions" not in review, "the review agent's job widens permissions"
+    post = jobs["post"]
+    assert post["needs"] == "review"
+    assert post["permissions"] == {"contents": "read", "pull-requests": "write"}
+    post_text = json.dumps(post)
+    assert "secrets." not in post_text
+    assert "actions/checkout" not in post_text, "post checks out the PR"
     text = (WORKFLOWS / "playbook-review.yml").read_text(encoding="utf-8")
     assert "PLAYBOOK_AGENT_TOKEN" not in text
     assert "git push" not in text

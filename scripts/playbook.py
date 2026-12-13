@@ -4,6 +4,8 @@
     python scripts/playbook.py approved --before REV --after REV
     python scripts/playbook.py check-paths --base REV [--only PREFIX]
     python scripts/playbook.py ready spec|build --id ID
+    python scripts/playbook.py patch --base REV --out FILE
+    python -I scripts/playbook.py apply --patch FILE
 
 ready: whether a dispatched step may run for ID on this checkout of main.
 spec needs intent/ID.md and no specs/ID/spec.md; build needs specs/ID/spec.md
@@ -22,6 +24,16 @@ check-paths: every path the working tree changes against --base, including
 untracked files. Fails when an agent changed a path it must never touch
 (FORBIDDEN, any CLAUDE.md), or, with --only, anything outside PREFIX. Prints
 the changed paths, one per line, when it passes.
+
+patch: stage every change in the working tree, untracked files included
+(.gitignore applies), and write it as a binary diff against --base. Fails
+when there is no change. The agent's job runs this; the patch is data for
+the next jobs (ADR 0017).
+
+apply: apply a patch to the index and working tree of this checkout. git
+refuses paths outside the tree and writes through symlinks. The publishing
+job runs a copy of this script taken from main before the patch is applied,
+with `python -I`, and then check-paths: it never runs code from the patch.
 
 An --before of all zeros, or one that is not in the repository (the first
 push), compares with the parent of --after.
@@ -186,6 +198,39 @@ def check_paths(base: str, only: str | None) -> int:
     return 0
 
 
+def make_patch(base: str, out: Path) -> int:
+    git("add", "-A")
+    done = subprocess.run(
+        ["git", "diff", "--cached", "--binary", "--no-renames", base],
+        capture_output=True,
+    )
+    if done.returncode != 0:
+        raise ReadError(f"git diff {base}: {done.stderr.decode(errors='replace')}")
+    if not done.stdout:
+        print("playbook FAILED: the agent changed nothing")
+        return 1
+    out.write_bytes(done.stdout)
+    names = git("diff", "--cached", "--name-only", "--no-renames", "-z", base)
+    for path in sorted(p for p in names.split("\0") if p):
+        print(path)
+    return 0
+
+
+def apply_patch(patch: Path) -> int:
+    done = subprocess.run(
+        ["git", "apply", "--index", "--whitespace=nowarn", str(patch)],
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+    )
+    if done.returncode != 0:
+        print(f"playbook FAILED: the patch does not apply: {done.stderr.strip()}")
+        return 1
+    print(f"playbook: applied {patch.name}")
+    return 0
+
+
 def ready(step: str, ident: str) -> int:
     """Whether a dispatched step may run for ident, read from the checkout of
     main. The id comes from a workflow_dispatch input: untrusted until here."""
@@ -223,6 +268,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     paths = sub.add_parser("check-paths")
     paths.add_argument("--base", default="HEAD")
     paths.add_argument("--only", help="every change must be under this prefix")
+    mk = sub.add_parser("patch")
+    mk.add_argument("--base", required=True)
+    mk.add_argument("--out", required=True, type=Path)
+    ap = sub.add_parser("apply")
+    ap.add_argument("--patch", required=True, type=Path)
     can = sub.add_parser("ready")
     can.add_argument("step", choices=("spec", "build"))
     can.add_argument("--id", required=True)
@@ -230,6 +280,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     try:
         if args.command == "ready":
             return ready(args.step, args.id)
+        if args.command == "patch":
+            return make_patch(args.base, args.out)
+        if args.command == "apply":
+            return apply_patch(args.patch)
         if args.command == "check-paths":
             return check_paths(args.base, args.only)
         found = (intents if args.command == "intents" else approved)(
