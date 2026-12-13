@@ -46,7 +46,11 @@ routine steps for any release that touches a manifest are:
     make contracts                   # if platform models changed
     make ci
 
-## 0.5.0 - Unreleased
+## 0.5.0 - 2026-12-12
+
+The `v0.5.0` tag is on a3e7e76, which was pushed before this entry was dated.
+Only this file differs, and generated projects do not get a copy of it, so
+`copier update --vcs-ref v0.5.0` gives the release described here.
 
 The playbook loop (ADR 0016). An engineer writes an intent and approves each
 step by merging. Skills and three workflows write the spec and plan, the
@@ -65,6 +69,14 @@ Update from 0.4.0.
 - `scripts/playbook.py`: works out which intents and specs to act on, and
   rejects agent changes to guarded paths.
 - `docs/playbook.md`: how to use and set up the loop.
+- The `PLAYBOOK_MODEL` repository variable chooses the model for all three
+  workflows; the default is `claude-opus-5-5`.
+
+How it runs: `claude-code-action` does not run on push events. A push to
+main therefore finds the work and dispatches the workflow once per id, as
+the `github-actions` bot, which is the only bot allowed. A person can redo
+a step from the Actions tab. `playbook.py ready` checks the dispatched id
+first.
 
 ### Changed
 
@@ -79,6 +91,20 @@ Update from 0.4.0.
    (`docs/agent-identity.md`), then add the `ANTHROPIC_API_KEY` and
    `PLAYBOOK_AGENT_TOKEN` repository secrets. Without them the workflows
    print a notice and do nothing.
+3. The bot's fine-grained token must list this repository, and if the org
+   requires it, an org owner must approve it first. Until then the
+   workflows stop with `PLAYBOOK_AGENT_TOKEN cannot push to ORG/REPO`
+   (`docs/agent-identity.md`, step 6).
+4. Optional: set the `PLAYBOOK_MODEL` repository variable to use another
+   model. The default is `claude-opus-5-5`.
+
+Proven end to end on a throwaway project generated from this release. Each
+of these ran with no manual dispatch:
+- a merged intent opened a spec PR;
+- the approved spec opened a code PR, carrying the `Spec:` trailer, that
+  passed `make ci`;
+- a separate draft evals PR;
+- advisory reviews.
 
 ## 0.4.0 - 2026-12-12
 
