@@ -10,6 +10,8 @@ contracts and a React UI, with one command for every check CI requires.
 
 Then write an intent (`/intent` in Claude Code) and approve each step by
 merging: agents write the spec, the code and the reviews (`docs/playbook.md`).
+`docs/quickstart.md` goes from the copy to the first intent, and `make doctor`
+lists every setup step still missing.
 
 Start with `CLAUDE.md` for commands and conventions, `docs/adr/` for the
 decisions behind the layout, and each top-level folder's README for its owner

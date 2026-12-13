@@ -13,7 +13,7 @@
 | `copier.yml`, `.github/platform-owners.jinja`, `.github/template_check.py` | `platform_owners` question and twin; template-only entries |
 | `scripts/tests/test_playbook.py`, `test_doctor.py`, `test_pr_rules.py`, `test_make_ci.py`, `test_template_mechanics.py` | static workflow rules, doctor states, settings split, render |
 | `docs/adr/0017-agents-and-credentials-never-share-a-runner.md` | the decision |
-| `docs/quickstart.md`, `docs/playbook.md`, `docs/agent-identity.md`, `docs/threat-model.md`, `README.md`, `CHANGELOG.md` | how to start; the new trust boundary; 0.5.1 |
+| `docs/quickstart.md`, `docs/playbook.md`, `docs/agent-identity.md`, `docs/threat-model.md`, `README.md`, `CHANGELOG.md` | how to start; the new trust boundary; 0.6.0 |
 
 ## Order
 
@@ -23,11 +23,12 @@
    `scripts/playbook.py`, so it needs the `platform-approved` label.
 3. Project setup: the required-checks split, `platform_owners`, `make
    doctor`, `playbook-doctor`, tests. Also needs `platform-approved`.
-4. The quickstart and the 0.5.1 changelog entry, with migration notes:
-   replace the logins in `.github/platform-owners`, and remove `template
+4. The quickstart and the 0.6.0 changelog entry (first planned as 0.5.1;
+   a question without a default is breaking under the versioning policy),
+   with migration notes: replace the logins in `.github/platform-owners`, and remove `template
    self-test` from branch protection if it was added.
 5. Proof on harbouryard/loop-e2e, then the dry run by an engineer who did
-   not build the template. Tag `v0.5.1` on the merge commit of step 4,
+   not build the template. Tag `v0.6.0` on the merge commit of step 4,
    only after its pull request merges.
 
 ## Risks

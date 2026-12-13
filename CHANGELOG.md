@@ -46,6 +46,82 @@ routine steps for any release that touches a manifest are:
     make contracts                   # if platform models changed
     make ci
 
+## 0.6.0 - 2026-12-13
+
+Team adoption (`specs/team-adoption`, ADR 0017). The agent and the bot's
+publishing token never share a runner. A failed loop run says so on the pull
+request that started it. A new project gets required checks and platform
+owners that fit it, and `make doctor` lists every setup step still missing.
+Update from 0.5.0.
+
+**Breaking:** the new Copier question `platform_owners` has no default, so
+`copier update` asks for it, and fails under `--defaults` unless you pass it
+with `--data`. See the migration notes.
+
+### Added
+
+- `docs/quickstart.md`: from the copy to the first intent, and what to do
+  when a run fails.
+- `make doctor` (`scripts/doctor.py`): four readiness states (dependencies
+  installed, CI ready, automation enabled, production ready), one line per
+  check with its fix. `AGENT_LOGIN=<bot>` also checks the bot account.
+  Healthy output ends `doctor: 3 of 4 states ready`.
+- `playbook-doctor`, a manual workflow. It tests the two secret values in
+  Actions, with a one-token model call and a read of the bot token's push
+  access, and names the fix without printing a value.
+- **Breaking:** the Copier question `platform_owners` (comma-separated
+  logins). It writes `.github/platform-owners`, so a project no longer starts
+  with the template maintainers as its owners.
+- ADR 0017: agents and credentials never share a runner.
+- A `report` job in `playbook-spec` and `playbook-build`. When a run fails,
+  it comments on the merged pull request that started it, naming the failed
+  jobs and linking the run.
+
+### Changed
+
+- `playbook-spec` and `playbook-build` run as four jobs on separate runners:
+  - `generate`: the agent, with a read-only token and the model key; its
+    change leaves as a patch;
+  - `check`: lint or `make verify` on the patch, with no secret;
+  - `publish`: applies the patch with main's own `scripts/playbook.py`,
+    checks the paths and pushes with `PLAYBOOK_AGENT_TOKEN`, running nothing
+    from the patch;
+  - `report`.
+
+  `playbook-review` writes its review in one job and posts it from another.
+  Code an agent wrote can no longer read the bot token, or plant
+  `$GITHUB_ENV`, `$GITHUB_PATH` or a git hook for the job that holds it.
+- `.github/settings/required-checks.json` lists the four checks a project
+  runs: `verify`, `evals`, `secret scan` and `pr rules`. `template self-test`
+  only ever ran in the template repository, so it moves to a template-only
+  file.
+- `scripts/check_repo_settings.py` also requires the template-only checks
+  when that file exists.
+
+### Migration notes
+
+1. Run `copier update --trust` and answer `platform_owners`, or pass
+   `--data platform_owners=login1,login2`. The answer is recorded, but
+   `.github/platform-owners` is project-owned, so the update does not
+   rewrite it.
+2. Check `.github/platform-owners`. If it still lists `samhmariam` and
+   `samuelhmariam`, the template's maintainers, replace them with your own
+   platform team. `make doctor` flags each listed login that has no write
+   access. The file is a guarded path, so the pull request needs the
+   `platform-approved` label from a login on main's current list. If
+   nobody on that list can reach your repository, a repository admin
+   removes `pr rules` from the required checks, merges only this change,
+   and adds the check back at once.
+3. If branch protection on main requires `template self-test`, remove it.
+   That check never runs in a project, so each pull request waits on it for
+   ever.
+4. Set a monthly spend limit on the model key's workspace in the Anthropic
+   Console. The agent still runs with that key in its environment
+   (`docs/threat-model.md`).
+5. Run `make verify`, then `make doctor AGENT_LOGIN=<the bot's login>`, and
+   follow each fix it prints. If the loop is on, also run
+   `gh workflow run playbook-doctor.yml`.
+
 ## 0.5.0 - 2026-12-12
 
 The `v0.5.0` tag is on a3e7e76, which was pushed before this entry was dated.
