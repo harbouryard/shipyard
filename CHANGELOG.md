@@ -89,6 +89,9 @@ with `--data`. See the migration notes.
   - `report`.
 
   `playbook-review` writes its review in one job and posts it from another.
+  The first job fails if the reviewer changed any file but its review. A
+  path that `claude-code-action` restored from main, because the pull
+  request changed `CLAUDE.md` or `.claude/`, does not count.
   Code an agent wrote can no longer read the bot token, or plant
   `$GITHUB_ENV`, `$GITHUB_PATH` or a git hook for the job that holds it.
 - `.github/settings/required-checks.json` lists the four checks a project

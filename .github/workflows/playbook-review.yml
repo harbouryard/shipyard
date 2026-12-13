@@ -72,12 +72,26 @@ jobs:
             --disallowedTools "Edit,WebFetch,WebSearch"
       - name: Keep only the review
         if: steps.ready.outputs.ok == 'true'
+        # When the PR changes CLAUDE.md, .claude/ or similar paths, the action
+        # restores them from origin/main before the agent runs (the PR head is
+        # untrusted). A change that leaves a path exactly as it is on main is
+        # that restore, not the reviewer.
         run: |
           set -euo pipefail
-          changes="$(git status --porcelain --untracked-files=all)"
-          if [ "$changes" != "?? .playbook-review.md" ]; then
+          other=""
+          while IFS= read -r -d '' entry; do
+            path="${entry:3}"
+            [ "$entry" = "?? .playbook-review.md" ] && continue
+            if git cat-file -e "origin/main:$path" 2>/dev/null; then
+              [ -f "$path" ] && git show "origin/main:$path" | cmp -s - "$path" && continue
+            else
+              [ -e "$path" ] || continue
+            fi
+            other="$other$entry"$'\n'
+          done < <(git status --porcelain -z --untracked-files=all)
+          if [ -n "$other" ] || [ ! -f .playbook-review.md ]; then
             echo "::error::the reviewer changed files other than .playbook-review.md:"
-            echo "$changes"
+            printf '%s' "$other"
             exit 1
           fi
           mkdir -p "$RUNNER_TEMP/review"
