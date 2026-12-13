@@ -7,9 +7,10 @@
 # pull_request (not pull_request_target): the job runs the PR's checkout
 # with the PR's own permissions. It is skipped for forks, which get no
 # secrets, and for drafts. The agent can only read files, read git history
-# and write .playbook-review.md; the comment is posted by a deterministic step
-# with GITHUB_TOKEN. PR text that tries to steer the reviewer can at worst
-# change the comment.
+# and write .playbook-review.md, with a read-only token. A second job, on a
+# fresh runner, posts the file as the comment with a token that may comment
+# (ADR 0017). PR text that tries to steer the reviewer can at worst change
+# the comment.
 #
 # Off until ANTHROPIC_API_KEY exists.
 name: playbook-review
@@ -32,9 +33,8 @@ jobs:
       && !github.event.pull_request.draft
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    permissions:
-      contents: read
-      pull-requests: write
+    outputs:
+      ok: ${{ steps.ready.outputs.ok }}
     steps:
       - id: ready
         env:
@@ -70,12 +70,8 @@ jobs:
             --max-turns 40
             --allowedTools "Read,Glob,Grep,Write,Bash(git diff:*),Bash(git log:*),Bash(git show:*)"
             --disallowedTools "Edit,WebFetch,WebSearch"
-      - name: Post the review
+      - name: Keep only the review
         if: steps.ready.outputs.ok == 'true'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
           changes="$(git status --porcelain --untracked-files=all)"
@@ -84,5 +80,36 @@ jobs:
             echo "$changes"
             exit 1
           fi
-          gh pr comment "$PR" --repo "$REPO" --edit-last --body-file .playbook-review.md 2>/dev/null \
-            || gh pr comment "$PR" --repo "$REPO" --body-file .playbook-review.md
+          mkdir -p "$RUNNER_TEMP/review"
+          head -c 60000 .playbook-review.md > "$RUNNER_TEMP/review/review.md"
+      - if: steps.ready.outputs.ok == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: review
+          path: ${{ runner.temp }}/review/review.md
+          if-no-files-found: error
+          retention-days: 1
+
+  post:
+    needs: review
+    if: needs.review.outputs.ok == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write # post or update the one review comment
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: review
+          path: ${{ runner.temp }}/review
+      - name: Post the review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          file="$RUNNER_TEMP/review/review.md"
+          gh pr comment "$PR" --repo "$REPO" --edit-last --body-file "$file" 2>/dev/null \
+            || gh pr comment "$PR" --repo "$REPO" --body-file "$file"

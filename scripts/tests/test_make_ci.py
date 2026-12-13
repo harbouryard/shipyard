@@ -228,6 +228,11 @@ PLAYBOOK_ALLOWED = (
         r"(intents|approved|check-paths|ready (spec|build))\b"
     ),
     re.compile(r"^uv run --no-project python scripts/doc_lint\.py$"),
+    re.compile(r"uv run --no-project python scripts/playbook\.py patch\b"),
+    # Applying the change between jobs, and main's own copy of the helper in
+    # the publishing job (ADR 0017).
+    re.compile(r"^python3 -I scripts/playbook\.py apply\b"),
+    re.compile(r"^cp scripts/playbook\.py \"\$trusted\"$"),
 )
 
 

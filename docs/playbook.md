@@ -40,15 +40,22 @@ step.
 
 ## What the agents may not do
 
-The agent step in each workflow:
+The agent in each workflow:
 
 - writes files in a checkout and runs an allowed list of commands. It has
   no `git push`, no `gh` and no web tools;
-- has a read-only `GITHUB_TOKEN`. The bot token is given only to the
-  deterministic step that pushes and opens the PR;
+- has a read-only `GITHUB_TOKEN`, and never runs on the same runner as the
+  bot token (ADR 0017). Spec and build runs are four jobs:
+  - `generate`: the agent writes files; the change leaves as a patch;
+  - `check`: lint or `make verify` on the patch, with no secret;
+  - `publish`: applies the patch with main's own `scripts/playbook.py`,
+    runs `check-paths`, then pushes and opens the PR with the bot token.
+    It runs nothing from the patch;
+  - `report`: comments on the PR that started the run if anything failed;
 - may not change `.claude/`, `.github/`, `.githooks/`, `docs/adr/`,
   `intent/`, `specs/`, `lessons/`, any `CLAUDE.md`, `REVIEW.md` or the
-  check scripts. `scripts/playbook.py check-paths` fails the job first.
+  check scripts. `check-paths` in `publish` rejects the patch before
+  anything is pushed.
 
 The spec pass may change only `specs/<id>/`, and the review only its
 comment file. Merging always needs a person: the bot is no code owner, and
@@ -75,6 +82,9 @@ still work locally.
 - One spec pass per new intent (at most 40 turns), and one build per
   approval (at most 120 turns). There is one review per push to a PR that is
   not a draft (at most 40 turns); keep a PR as a draft while you iterate.
+- When a spec or build run fails, its `report` job comments on the PR that
+  merged the intent or approved the spec, naming the jobs that failed and
+  linking the run. Fix the cause, then redo the step as below.
 - A re-run never overwrites an existing `playbook/spec-<id>`,
   `playbook/build-<id>` or `playbook/evals-<id>` branch. Delete the branch to
   run again.
