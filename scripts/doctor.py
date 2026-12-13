@@ -57,6 +57,13 @@ WORKFLOWS = (
     "playbook-doctor.yml",
 )
 WRITE_ROLES = ("admin", "maintain", "write")
+# GitHub answers 403 with this text when the plan has no branch protection
+# for the repository (a private repository on GitHub Free).
+PLAN_LIMIT = "Upgrade to GitHub Pro"
+PLAN_FIX = (
+    "GitHub's plan offers no branch protection for this private repository:"
+    " move it to an org on GitHub Team, or make it public"
+)
 TOOLS = (
     ("uv", "install uv at the version in pyproject.toml (https://docs.astral.sh/uv/)"),
     ("pnpm", "install pnpm 9.7 or later (https://pnpm.io/installation)"),
@@ -131,22 +138,23 @@ def platform_owners(root: Path) -> list[str]:
     return [s for line in lines if (s := line.split("#", 1)[0].strip())]
 
 
-def ci_checks(repo: str, run: Run, root: Path, agent_login: str | None) -> list[Result]:
-    state = STATES[1]
-    out = []
-    api = f"repos/{repo}"
-    info = run(api)
-    if not isinstance(info, dict):
+def protection_checks(state: str, api: str, branch: str, run: Run) -> list[Result]:
+    """Branch protection and required checks on the default branch."""
+    out: list[Result] = []
+    try:
+        protection = run(f"{api}/branches/{branch}/protection")
+        rulesets = []
+        for summary in run(f"{api}/rulesets?includes_parents=true") or []:
+            detail = run(f"{api}/rulesets/{summary.get('id')}?includes_parents=true")
+            if isinstance(detail, dict):
+                rulesets.append(detail)
+    except settings.ReadError as error:
+        if PLAN_LIMIT not in str(error):
+            raise
         return [
-            Result(state, "repository", "failed", f"{repo} not found: check --repo")
+            Result(state, "branch protection", "failed", PLAN_FIX),
+            Result(state, "required checks", "missing", PLAN_FIX),
         ]
-    branch = info.get("default_branch") or "main"
-    protection = run(f"{api}/branches/{branch}/protection")
-    rulesets = []
-    for summary in run(f"{api}/rulesets?includes_parents=true") or []:
-        detail = run(f"{api}/rulesets/{summary.get('id')}?includes_parents=true")
-        if isinstance(detail, dict):
-            rulesets.append(detail)
 
     gap = settings.protection_gap(protection)
     if gap and not any(
@@ -177,6 +185,20 @@ def ci_checks(repo: str, run: Run, root: Path, agent_login: str | None) -> list[
         )
     else:
         out.append(Result(state, "required checks", "ok"))
+    return out
+
+
+def ci_checks(repo: str, run: Run, root: Path, agent_login: str | None) -> list[Result]:
+    state = STATES[1]
+    out = []
+    api = f"repos/{repo}"
+    info = run(api)
+    if not isinstance(info, dict):
+        return [
+            Result(state, "repository", "failed", f"{repo} not found: check --repo")
+        ]
+    branch = info.get("default_branch") or "main"
+    out.extend(protection_checks(state, api, branch, run))
 
     owners = platform_owners(root)
     if not owners:
@@ -196,12 +218,13 @@ def ci_checks(repo: str, run: Run, root: Path, agent_login: str | None) -> list[
         if role in WRITE_ROLES:
             out.append(Result(state, f"platform owner {login}", "ok"))
         else:
+            access = role if role and role != "none" else "no"
             out.append(
                 Result(
                     state,
                     f"platform owner {login}",
                     "failed",
-                    f"{login} has {role or 'no'} access here:"
+                    f"{login} has {access} access here:"
                     " replace the login in .github/platform-owners",
                 )
             )

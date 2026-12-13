@@ -142,6 +142,17 @@ def test_template_maintainers_left_as_owners_are_flagged(project: Path) -> None:
     assert "CI ready" not in doctor.ready_states(results)
 
 
+def test_an_owner_without_access_says_no_access(project: Path) -> None:
+    answers = good_answers()
+    answers[f"{API}/collaborators/lin-example/permission"] = {
+        "permission": "none",
+        "role_name": "none",
+    }
+    hit = find(diagnose(project, answers), "platform owner lin-example")
+    assert hit.status == "failed"
+    assert hit.detail.startswith("lin-example has no access here")
+
+
 def test_no_owners_listed(project: Path) -> None:
     (project / ".github" / "platform-owners").write_text(
         "# none yet\n", encoding="utf-8"
@@ -158,6 +169,36 @@ def test_unprotected_main_and_missing_checks(project: Path) -> None:
     assert "step 4" in find(results, "branch protection").detail
     checks = find(results, "required checks")
     assert checks.status == "missing" and "pr rules" in checks.detail
+
+
+def test_a_plan_without_branch_protection_is_named(project: Path) -> None:
+    # What GitHub answers for a private repository on GitHub Free.
+    refusal = (
+        f"gh api {API}/branches/main/protection: gh: Upgrade to GitHub Pro or"
+        " make this repository public to enable this feature. (HTTP 403)"
+    )
+
+    def run(path: str) -> Any:
+        if path.endswith("/protection"):
+            raise check_repo_settings.ReadError(refusal)
+        return copy.deepcopy(good_answers().get(path))
+
+    results = doctor.diagnose(
+        project,
+        REPO,
+        run,
+        "bot-example",
+        which=lambda t: t,
+        hooks_path=lambda r: ".githooks",
+    )
+    protection = find(results, "branch protection")
+    assert protection.status == "failed" and "GitHub Team" in protection.detail
+    assert find(results, "required checks").status == "missing"
+    # The other CI checks still run.
+    assert find(results, "platform owner ada-example").status == "ok"
+    assert find(results, "team @example-org/docs-owners").status == "ok"
+    assert find(results, "agent identity").status == "ok"
+    assert not [r for r in results if r.check == "read settings"]
 
 
 def test_missing_codeowners_team(project: Path) -> None:
