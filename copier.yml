@@ -63,6 +63,8 @@ _exclude:
   # The template repository's own work items: they describe the template.
   - intent/playbook-loop.md
   - specs/playbook-loop
+  - intent/team-adoption.md
+  - specs/team-adoption
   # Tests that judge the template-only LICENSE and SECURITY.md.
   - scripts/tests/test_repo_security_settings.py
   - scripts/tests/fixtures/repo-settings/hardened.json

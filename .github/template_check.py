@@ -78,6 +78,9 @@ TEMPLATE_ONLY = {
     "intent/playbook-loop.md",
     "specs/playbook-loop/spec.md",
     "specs/playbook-loop/plan.md",
+    "intent/team-adoption.md",
+    "specs/team-adoption/spec.md",
+    "specs/team-adoption/plan.md",
     "{{ _copier_conf.answers_file }}.jinja",
 }
 ANSWERS = ".copier-answers.yml"
