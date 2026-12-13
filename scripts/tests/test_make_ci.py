@@ -279,6 +279,9 @@ def make_ci_calls(job: dict[str, Any]) -> list[tuple[dict[str, str], dict[str, A
 
 def test_every_required_check_runs_its_make_ci_part() -> None:
     contexts = json.loads(REQUIRED_CHECKS.read_text(encoding="utf-8"))["contexts"]
+    template_only = REQUIRED_CHECKS.with_name("template-required-checks.json")
+    if template_only.exists():
+        contexts += json.loads(template_only.read_text(encoding="utf-8"))["contexts"]
     jobs = all_jobs()
     by_name: dict[str, list[tuple[Path, str, dict[str, Any]]]] = {}
     for wf, key, job in jobs:

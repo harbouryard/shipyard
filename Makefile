@@ -11,11 +11,13 @@
 # "devEngines.runtime".
 
 .DEFAULT_GOAL := help
-.PHONY: help setup ci verify verify-fast test contracts evals secrets pr-rules
+.PHONY: help setup doctor ci verify verify-fast test contracts evals secrets pr-rules
 
 help:
 	@echo "make setup        install locked Python and TypeScript dependencies, and the"
 	@echo "                  pre-commit secret scan (git core.hooksPath=.githooks)"
+	@echo "make doctor       what setup is left, in four states: dependencies, CI,"
+	@echo "                  automation, production; AGENT_LOGIN=<bot> also checks the bot"
 	@echo "make ci           every check CI requires, in order: verify, evals,"
 	@echo "                  secrets, pr-rules; stops at the first failure."
 	@echo "                  CHECK=<one of them> runs one, as each CI job does"
@@ -51,6 +53,10 @@ setup:
 	uv sync --locked --all-packages
 	pnpm install --frozen-lockfile
 	uv run --locked python scripts/secrets.py --install-hook
+
+# Standard library and gh only, so --no-project: it runs before make setup.
+doctor:
+	uv run --no-project python scripts/doctor.py$(if $(AGENT_LOGIN), --agent-login $(AGENT_LOGIN))
 
 verify:
 	uv run --locked python scripts/verify.py$(if $(PACKAGE), --package $(PACKAGE))

@@ -45,7 +45,7 @@ jobs:
       # Nothing here initialises the repository for it.
       - name: Render a project with default answers
         run: |
-          uvx "copier@${COPIER_VERSION}" copy --defaults --trust --data github_org=harbouryard --vcs-ref HEAD . "$RUNNER_TEMP/selftest"
+          uvx "copier@${COPIER_VERSION}" copy --defaults --trust --data github_org=harbouryard --data platform_owners=samhmariam,samuelhmariam --vcs-ref HEAD . "$RUNNER_TEMP/selftest"
           echo "rendered files: $(git -C "$RUNNER_TEMP/selftest" ls-files --others | wc -l)"
           cat "$RUNNER_TEMP/selftest/.copier-answers.yml"
 
