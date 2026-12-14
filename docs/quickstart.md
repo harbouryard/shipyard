@@ -13,6 +13,23 @@ GitHub Free has no branch protection for private repositories.
 
 ## 1. Copy the template
 
+Copier asks three questions, in this order:
+
+- `project_name`: the project's slug, offered as `shipyard`. Type your own,
+  in lowercase letters, digits and hyphens; it names the root
+  `package.json`. Use the same name as the folder and the repository;
+- `platform_owners`: the GitHub logins, comma-separated, of the people who
+  may add the `platform-approved` label. A pull request that changes a
+  hook, the pr rules or this owners list cannot merge without it, and
+  neither can one that loosens `.claude/settings.json`. List at least two
+  people;
+- `github_org`: the org that will own the repository. It names the
+  CODEOWNERS teams `@ORG/maintainers` and `@ORG/docs-owners`.
+
+To answer them on the command line instead, add `--data project_name=...
+--data platform_owners=login1,login2 --data github_org=ORG` to the
+`copier copy` command.
+
 ```sh
 uvx copier copy --trust --vcs-ref vX.Y.Z gh:harbouryard/shipyard my-project
 cd my-project
@@ -23,16 +40,6 @@ make ci       # ends: pr rules skipped: no main to compare with; ...
 The first `make ci` takes a few minutes; later runs are faster. Until the
 first commit there is no `main` to compare with, so `pr rules` skips. That
 is expected.
-
-Copier asks for:
-
-- `github_org`: the org that will own the repository. It names the
-  CODEOWNERS teams `@ORG/maintainers` and `@ORG/docs-owners`;
-- `platform_owners`: the GitHub logins, comma-separated, of the people who
-  may add the `platform-approved` label. A pull request that changes a
-  hook, the pr rules or this owners list cannot merge without it, and
-  neither can one that loosens `.claude/settings.json`. List at least two
-  people.
 
 ## 2. Put it on GitHub
 
