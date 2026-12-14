@@ -492,11 +492,33 @@ def test_review_skips_forks_and_cannot_push() -> None:
     assert "git push" not in text
 
 
+def find_bash() -> str | None:
+    """A bash that runs in this environment, like the Actions runner's.
+
+    On Windows that is Git for Windows' bash, found next to git. Never
+    System32's bash.exe, which starts WSL: it gets neither this process's
+    environment nor its paths, so the step would write to /review.
+    """
+    if os.name != "nt":
+        return shutil.which("bash")
+    done = subprocess.run(
+        ["git", "--exec-path"], capture_output=True, text=True, check=False
+    )
+    # <git root>/mingw64/libexec/git-core
+    root = Path(done.stdout.strip()).parents[2] if done.returncode == 0 else None
+    for candidate in (
+        [root / "bin" / "bash.exe", root / "usr" / "bin" / "bash.exe"] if root else []
+    ):
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
 def keep_only_the_review(repo: Repo) -> subprocess.CompletedProcess[str]:
     """Run the review job's "Keep only the review" step in `repo`."""
-    bash = shutil.which("bash")
+    bash = find_bash()
     if bash is None:
-        pytest.skip("bash is not installed")
+        pytest.skip("no bash outside WSL (Git for Windows' bash) to run the step")
     (step,) = [
         s
         for s in workflow("playbook-review.yml")["jobs"]["review"]["steps"]
