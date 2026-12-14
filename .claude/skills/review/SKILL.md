@@ -33,5 +33,5 @@ metadata:
 
    Write "None." under a heading with no findings. Only report what you can
    point to in the diff; say so when you are unsure.
-6. When asked to write to a file (the workflow asks for `review.md`), write
+6. When asked to write to a file (the workflow asks for `.playbook-review.md`), write
    only that file.

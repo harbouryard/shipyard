@@ -6,17 +6,23 @@ merging (`docs/playbook.md`). Allow 30 minutes. `make doctor` tells you
 what is left at each point, so you can skip anything it already reports
 as `ok`.
 
-You need: `uv`, `pnpm`, `node`, `git`, `gh` logged in as a repo admin, and
-an org on GitHub where you can create teams and a machine user.
+You need: `uv`, `pnpm`, `node` on PATH (the `.claude/` hooks run with
+it), `git`, `gh` logged in as a repo admin, and a GitHub org where you can
+create teams. A private repository needs the org on GitHub Team or above:
+GitHub Free has no branch protection for private repositories.
 
 ## 1. Copy the template
 
 ```sh
 uvx copier copy --trust --vcs-ref vX.Y.Z gh:harbouryard/shipyard my-project
 cd my-project
-make setup    # ends: Done in ... using pnpm v12.28.0
-make ci       # ends: pr rules passed: 5 rule(s), ...
+make setup    # ends: secret scan: git hooks installed (core.hooksPath=.githooks)
+make ci       # ends: pr rules skipped: no main to compare with; ...
 ```
+
+The first `make ci` takes a few minutes; later runs are faster. Until the
+first commit there is no `main` to compare with, so `pr rules` skips. That
+is expected.
 
 Copier asks for:
 
@@ -31,6 +37,7 @@ Copier asks for:
 ## 2. Put it on GitHub
 
 ```sh
+git add -A && git commit -m "Copy shipyard vX.Y.Z"
 gh repo create ORG/my-project --private --source . --push
 make doctor
 ```
@@ -49,7 +56,9 @@ make doctor
    can approve another's pull request.
 2. **Bot account.** Follow `docs/agent-identity.md` steps 1 and 2: a
    machine user with a fine-grained token for this repository, given write
-   access through an `agents` team that is not in CODEOWNERS.
+   access through an `agents` team that is not in CODEOWNERS. If your org
+   already has a bot, ask its owner to add this repository to the bot's
+   token and to the `agents` team (step 6); only they can.
 3. **Branch protection on main**, with the four required checks:
 
    ```sh
@@ -119,13 +128,30 @@ What appears next:
 
 1. **Within minutes:** `Spec: <id>`, opened by the bot with
    `specs/<id>/spec.md` and `plan.md`. Read it, edit it in the pull
-   request, set `status: approved` in `spec.md` and merge.
+   request, set `status: approved` in `spec.md` and merge. Merged as
+   `status: draft`, it approves nothing and no build starts; approve it
+   later with a one-line pull request that changes only the status.
 2. **Then:** `Build: <id>`, with the code and tests, the
    `Spec: specs/<id>` trailer and the `make verify` result. It is a draft
    if verify failed. If the build wrote eval cases, a draft
    `Evals: <id>` follows; merge it after the code.
 3. **On every pull request that is not a draft:** an advisory
    `playbook-review` comment. You approve, and the required checks decide.
+
+## Dependabot pull requests
+
+Dependabot's first pull requests change `pyproject.toml` files in judged
+packages, so they fail `pr rules` (`spec-not-approved`) until the project
+approves a maintenance spec (ADR 0015). Do this once: write
+`specs/maintenance/spec.md` and `plan.md` saying what counts as maintenance
+(dependency and lockfile bumps), set `status: approved`, and merge it.
+Then, for each Dependabot pull request:
+
+```sh
+gh pr checkout <number>
+git commit --allow-empty -m "Maintenance" --trailer "Spec: specs/maintenance"
+git push
+```
 
 ## When a run fails
 

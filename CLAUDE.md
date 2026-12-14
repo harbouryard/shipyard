@@ -2,7 +2,7 @@
 
 ## Commands
 
-`make setup`: install the locked Python and TypeScript dependencies, and the git hooks. Healthy output ends `Done in ... using pnpm v12.28.0`.
+`make setup`: install the locked Python and TypeScript dependencies, and the git hooks. Healthy output ends `secret scan: git hooks installed (core.hooksPath=.githooks)`.
 
 `make ci`: every check CI requires, in order: `verify`, `evals`, `secrets` and `pr-rules`. It stops at the first failure. Each CI job runs one part (`make ci CHECK=verify`), so if it passes here it passes in CI. Healthy output ends `pr rules passed: 5 rule(s), ...`.
 

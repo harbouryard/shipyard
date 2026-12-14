@@ -46,7 +46,7 @@ routine steps for any release that touches a manifest are:
     make contracts                   # if platform models changed
     make ci
 
-## 0.6.0 - 2026-12-13
+## 0.6.0 - 2026-12-14
 
 Team adoption (`specs/team-adoption`, ADR 0017). The agent and the bot's
 publishing token never share a runner. A failed loop run says so on the pull
@@ -60,11 +60,13 @@ with `--data`. See the migration notes.
 
 ### Added
 
-- `docs/quickstart.md`: from the copy to the first intent, and what to do
-  when a run fails.
+- `docs/quickstart.md`: from the copy to the first intent, Dependabot pull
+  requests, and what to do when a run fails.
 - `make doctor` (`scripts/doctor.py`): four readiness states (dependencies
   installed, CI ready, automation enabled, production ready), one line per
-  check with its fix. `AGENT_LOGIN=<bot>` also checks the bot account.
+  check with its fix. `AGENT_LOGIN=<bot>` also checks the bot account. It
+  checks that `node` is on PATH: without it the `.claude/` hooks fail
+  without blocking, so the guardrails silently do not run.
   Healthy output ends `doctor: 3 of 4 states ready`. On a private
   repository on GitHub Free, which has no branch protection, it names the
   plan as the cause and still runs the other CI checks.
@@ -96,6 +98,8 @@ with `--data`. See the migration notes.
   The first job fails if the reviewer changed any file but its review. A
   path that `claude-code-action` restored from main, because the pull
   request changed `CLAUDE.md` or `.claude/`, does not count.
+- `CLAUDE.md` gives the line healthy `make setup` output ends with, and the
+  review skill names the file the workflow asks for.
 - `.github/settings/required-checks.json` lists the four checks a project
   runs: `verify`, `evals`, `secret scan` and `pr rules`. `template self-test`
   only ever ran in the template repository, so it moves to a template-only

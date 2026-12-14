@@ -68,6 +68,9 @@ TOOLS = (
     ("uv", "install uv at the version in pyproject.toml (https://docs.astral.sh/uv/)"),
     ("pnpm", "install pnpm 9.7 or later (https://pnpm.io/installation)"),
     ("git", "install git"),
+    # The .claude/ hooks run as `node ...`. Without node on PATH they fail
+    # without blocking, so the guardrails silently do not run.
+    ("node", "install Node.js on PATH: the .claude/ hooks run with node"),
 )
 
 Run = Callable[[str], Any]

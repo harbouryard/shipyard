@@ -82,7 +82,7 @@ def diagnose(
     answers: dict[str, Any],
     agent: str | None = "bot-example",
     problem: str = "",
-    tools: tuple[str, ...] = ("uv", "pnpm", "git"),
+    tools: tuple[str, ...] = ("uv", "pnpm", "git", "node"),
     hooks: str = ".githooks",
 ) -> list[doctor.Result]:
     def run(path: str) -> Any:
@@ -199,6 +199,13 @@ def test_a_plan_without_branch_protection_is_named(project: Path) -> None:
     assert find(results, "team @example-org/docs-owners").status == "ok"
     assert find(results, "agent identity").status == "ok"
     assert not [r for r in results if r.check == "read settings"]
+
+
+def test_node_is_required_for_the_hooks(project: Path) -> None:
+    results = diagnose(project, good_answers(), tools=("uv", "pnpm", "git"))
+    hit = find(results, "node")
+    assert hit.status == "missing" and ".claude/ hooks" in hit.detail
+    assert "dependencies installed" not in doctor.ready_states(results)
 
 
 def test_missing_codeowners_team(project: Path) -> None:
