@@ -65,7 +65,9 @@ with `--data`. See the migration notes.
 - `make doctor` (`scripts/doctor.py`): four readiness states (dependencies
   installed, CI ready, automation enabled, production ready), one line per
   check with its fix. `AGENT_LOGIN=<bot>` also checks the bot account.
-  Healthy output ends `doctor: 3 of 4 states ready`.
+  Healthy output ends `doctor: 3 of 4 states ready`. On a private
+  repository on GitHub Free, which has no branch protection, it names the
+  plan as the cause and still runs the other CI checks.
 - `playbook-doctor`, a manual workflow. It tests the two secret values in
   Actions, with a one-token model call and a read of the bot token's push
   access, and names the fix without printing a value.
@@ -88,16 +90,16 @@ with `--data`. See the migration notes.
     from the patch;
   - `report`.
 
-  `playbook-review` writes its review in one job and posts it from another.
+  Code an agent wrote can no longer read the bot token, or plant
+  `$GITHUB_ENV`, `$GITHUB_PATH` or a git hook for the job that holds it.
+- `playbook-review` writes its review in one job and posts it from another.
   The first job fails if the reviewer changed any file but its review. A
   path that `claude-code-action` restored from main, because the pull
   request changed `CLAUDE.md` or `.claude/`, does not count.
-  Code an agent wrote can no longer read the bot token, or plant
-  `$GITHUB_ENV`, `$GITHUB_PATH` or a git hook for the job that holds it.
 - `.github/settings/required-checks.json` lists the four checks a project
   runs: `verify`, `evals`, `secret scan` and `pr rules`. `template self-test`
   only ever ran in the template repository, so it moves to a template-only
-  file.
+  file, and `.github/AREA.md` names the four.
 - `scripts/check_repo_settings.py` also requires the template-only checks
   when that file exists.
 
@@ -124,6 +126,33 @@ with `--data`. See the migration notes.
 5. Run `make verify`, then `make doctor AGENT_LOGIN=<the bot's login>`, and
    follow each fix it prints. If the loop is on, also run
    `gh workflow run playbook-doctor.yml`.
+
+### Proof
+
+On a throwaway project, updated with `copier update` from 0.4.0 to this
+release:
+
+- a merged intent opened a spec pull request, and the approved spec opened
+  a code pull request carrying the `Spec:` trailer that passed every
+  required check. In both runs `generate`, `check` and `publish` passed on
+  separate runners, and `report` was skipped;
+- a spec merged while still `status: draft` started no build;
+- a refused run (a spec dispatched for an intent that already had one)
+  failed in `generate`, pushed nothing, and `report` commented on the
+  intent's pull request with the failed jobs and the run link;
+- `playbook-doctor` passed with good secrets, and with a model name that
+  does not exist it failed naming `PLAYBOOK_MODEL`, without printing a
+  value;
+- `make doctor` reported the project's real gaps, including a platform
+  owner with no access to the repository.
+
+The same runs found three faults, fixed before this release: the review
+job failed on every pull request that changed `CLAUDE.md`, `.github/AREA.md`
+still required `template self-test`, and `make doctor` stopped at the
+GitHub Free 403.
+
+Dry run, by an engineer who did not build the template, following only
+`docs/quickstart.md` and `make doctor`: TODO before merge.
 
 ## 0.5.0 - 2026-12-12
 
